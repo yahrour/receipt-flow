@@ -35,7 +35,7 @@ export function CategorySpending({
   const chartData =
     spending?.data?.map((item) => ({
       category: item.category,
-      total: parseFloat(item.total),
+      total: item.total,
       fill: `var(--color-${item.category})`,
     })) ?? [];
 

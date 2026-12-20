@@ -1,42 +1,51 @@
-import { query } from "../lib/index.js";
+import type { Prisma } from "../generated/prisma/client.js";
+import { prisma } from "../lib/prisma.js";
 
 export async function getMonthlySummary(
   userId: string,
   month: number,
   year: number,
 ) {
-  const { rows } = await query(
-    `SELECT COALESCE(SUM(amount), 0) AS total_amount,
-    count(*)::int AS total_receipts,
-    COALESCE(ROUND(AVG(amount), 2), 0) AS average
-    FROM receipts
-    WHERE user_id=$1
-    AND EXTRACT(MONTH FROM receipt_date)=$2
-    AND EXTRACT(YEAR FROM receipt_date)=$3`,
-    [userId, month, year],
-  );
+  const startDate = new Date(Date.UTC(year, month - 1, 1));
+  const endDate = new Date(Date.UTC(year, month, 1));
 
-  const data = {
-    total_amount: parseFloat(rows[0].total_amount),
-    total_receipts: rows[0].total_receipts,
-    average: parseFloat(rows[0].average),
+  const result = await prisma.receipt.aggregate({
+    where: {
+      userId,
+      receiptDate: { gte: startDate, lt: endDate },
+    },
+    _sum: { amount: true },
+    _avg: { amount: true },
+    _count: true,
+  });
+
+  return {
+    total_amount: result._sum.amount?.toNumber() ?? 0,
+    total_receipts: result._count,
+    average: result._avg.amount?.toDecimalPlaces(2).toNumber() ?? 0,
   };
-
-  return data;
 }
 
+interface MonthlyTotal {
+  month: number;
+  total: Prisma.Decimal;
+}
 export async function getYearlySpending(userId: string, year: number) {
-  const { rows } = await query(
-    `SELECT EXTRACT(MONTH FROM receipt_date) AS month,
-    SUM(amount) AS total
-    FROM receipts WHERE user_id=$1
-    AND EXTRACT(YEAR FROM receipt_date)=$2
-    GROUP BY month
-    ORDER BY month ASC`,
-    [userId, year],
-  );
+  const startDate = new Date(Date.UTC(year, 0, 1));
+  const endDate = new Date(Date.UTC(year + 1, 0, 1));
 
-  return rows;
+  const rows = await prisma.$queryRaw<MonthlyTotal[]>`
+      SELECT EXTRACT(MONTH FROM receipt_date)::int AS month,
+             SUM(amount) AS total
+      FROM receipts
+      WHERE user_id = ${userId}
+        AND receipt_date >= ${startDate}
+        AND receipt_date < ${endDate}
+      GROUP BY month
+      ORDER BY month ASC
+    `;
+
+  return rows.map((row) => ({ month: row.month, total: Number(row.total) }));
 }
 
 export async function getCategoriesSpending(
@@ -44,16 +53,21 @@ export async function getCategoriesSpending(
   month: number,
   year: number,
 ) {
-  const { rows } = await query(
-    `SELECT category, SUM(amount) as total
-    FROM receipts
-    WHERE user_id=$1
-    AND EXTRACT(MONTH FROM receipt_date)=$2
-    AND EXTRACT(YEAR FROM receipt_date)=$3
-    GROUP BY category
-    ORDER BY total DESC;`,
-    [userId, month, year],
-  );
+  const startDate = new Date(Date.UTC(year, month - 1, 1));
+  const endDate = new Date(Date.UTC(year, month, 1));
 
-  return rows;
+  const grouped = await prisma.receipt.groupBy({
+    by: ["category"],
+    where: {
+      userId,
+      receiptDate: { gte: startDate, lt: endDate },
+    },
+    _sum: { amount: true },
+    orderBy: { _sum: { amount: "desc" } },
+  });
+
+  return grouped.map((row) => ({
+    category: row.category,
+    total: row._sum.amount?.toNumber() ?? 0,
+  }));
 }

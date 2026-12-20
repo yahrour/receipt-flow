@@ -1,6 +1,5 @@
 import { receiptSchema } from "../schema/index.js";
 import createError from "http-errors";
-import { query } from "../lib/index.js";
 import type { ReceiptType } from "../controllers/receipts.controller.js";
 import { isValidId } from "../utils/index.js";
 import { GoogleGenAI } from "@google/genai";
@@ -9,15 +8,59 @@ import { env } from "../config/env.js";
 import sharp from "sharp";
 import fs from "fs/promises";
 import { config } from "../config/config.js";
+import { prisma } from "../lib/prisma.js";
+import { Category } from "../generated/prisma/enums.js";
+import { Prisma } from "../generated/prisma/client.js";
+
+const receiptSelect = {
+  id: true,
+  merchant: true,
+  amount: true,
+  receiptDate: true,
+  category: true,
+  currency: true,
+} satisfies Prisma.ReceiptSelect;
+
+type ReceiptRow = Prisma.ReceiptGetPayload<{ select: typeof receiptSelect }>;
+
+function toReceiptDTO(row: ReceiptRow) {
+  return {
+    id: row.id,
+    merchant: row.merchant,
+    amount: row.amount.toNumber(),
+    receipt_date: row.receiptDate,
+    category: row.category,
+    currency: row.currency,
+  };
+}
+
+const AI_TIMEOUT_MS = 30_000;
+const AI_MAX_ATTEMPTS = 3;
 
 const genAI = new GoogleGenAI({ apiKey: env.GEMINI_API_KEY });
+
+async function generateWithRetry(
+  params: Parameters<typeof genAI.models.generateContent>[0],
+) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await genAI.models.generateContent(params);
+    } catch (err) {
+      if (attempt >= AI_MAX_ATTEMPTS) throw err;
+      await new Promise((resolve) =>
+        setTimeout(resolve, 2 ** (attempt - 1) * 500),
+      );
+    }
+  }
+}
+
 const prompt = `
 You are a specialized OCR agent for financial documents.
 Extract the receipt data accurately and return the following fields:
 - merchant: the store or business name
 - amount: the total amount paid as a number (e.g. 12.99). If not found, return null.
 - date: Use ISO 8601 format (YYYY-MM-DD). If the year is missing on the receipt assume 2026.
-- category: one of: groceries, restaurant, transport, entertainment, health, shopping, utilities, travel, other.
+- category: one of: GROCERY, RESTAURANT, TRANSPORT, ENTERTAINMENT, HEALTH, SHOPPING, UTILITY, TRAVEL, OTHER.
 
 If a field cannot be determined with confidence, return null. Do NOT guess.`;
 
@@ -46,11 +89,12 @@ export async function analyzeReceiptService(
     throw createError(415, "Unsupported file type");
   }
 
-  const result = await genAI.models.generateContent({
-    model: "gemini-2.5-flash",
+  const result = await generateWithRetry({
+    model: "gemini-3.5-flash",
     config: {
       responseJsonSchema: z.toJSONSchema(receiptSchema),
       responseMimeType: "application/json",
+      abortSignal: AbortSignal.timeout(AI_TIMEOUT_MS),
     },
     contents: [
       {
@@ -65,12 +109,23 @@ export async function analyzeReceiptService(
   });
 
   const rawText = result.text;
-  if (!rawText || rawText.length === 0) {
-    throw createError(500, "Failed to extract receipt data");
+  if (!rawText) {
+    throw createError(502, "Empty response from AI");
   }
 
-  const parsed = JSON.parse(rawText);
-  return receiptSchema.parse(parsed);
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawText);
+  } catch {
+    throw createError(502, "AI returned malformed data");
+  }
+
+  const validated = receiptSchema.safeParse(parsed);
+  if (!validated.success) {
+    throw createError(422, "AI returned invalid receipt data");
+  }
+
+  return validated.data;
 }
 
 export async function saveReceiptService(body: ReceiptType, userId: string) {
@@ -84,21 +139,26 @@ export async function saveReceiptService(body: ReceiptType, userId: string) {
 
   // Saving
   try {
-    await query(
-      "INSERT INTO receipts (user_id, merchant, amount, receipt_date, category, currency) VALUES ($1, $2, $3, $4, $5, $6)",
-      [
+    const created = await prisma.receipt.create({
+      data: {
+        merchant: receiptData.merchant,
+        amount: receiptData.amount,
+        receiptDate: new Date(receiptData.date),
+        currency: receiptData.currency,
+        category: receiptData.category,
         userId,
-        receiptData.merchant,
-        receiptData.amount,
-        receiptData.date,
-        receiptData.category,
-        receiptData.currency,
-      ],
-    );
-    return receiptData;
+      },
+      select: receiptSelect,
+    });
+
+    return toReceiptDTO(created);
   } catch {
     throw createError(500, "Failed to save receipt");
   }
+}
+
+function isCategory(value: string): value is Category {
+  return (Object.values(Category) as string[]).includes(value);
 }
 
 export async function getReceiptsService(
@@ -109,82 +169,55 @@ export async function getReceiptsService(
   date: Date,
 ) {
   try {
-    let result;
+    const year = date.getUTCFullYear();
+    const month = date.getUTCMonth();
+    const startOfMonth = new Date(Date.UTC(year, month, 1));
+    const startOfNextMonth = new Date(Date.UTC(year, month + 1, 1));
 
-    const decodedCursor = nextCursor
-      ? Buffer.from(nextCursor, "base64").toString("utf-8")
-      : null;
+    const where: Prisma.ReceiptWhereInput = {
+      userId,
+      receiptDate: { gte: startOfMonth, lt: startOfNextMonth },
+    };
 
-    const year = date.getFullYear();
-    const month = date.getMonth();
-    const startOfMonth = new Date(year, month, 1);
-    const startOfNextMonth = new Date(year, month + 1, 1);
-    const startDate = `${startOfMonth.getFullYear()}-${String(startOfMonth.getMonth() + 1).padStart(2, "0")}-01`;
-    const endDate = `${startOfNextMonth.getFullYear()}-${String(startOfNextMonth.getMonth() + 1).padStart(2, "0")}-01`;
-
-    if (decodedCursor) {
-      result = await query(
-        `SELECT id, merchant, amount, receipt_date, category, currency
-        FROM receipts
-        WHERE user_id=$1
-        AND id < $2
-        AND receipt_date >= $3
-        AND receipt_date < $4
-        AND ($5::text IS NULL OR LOWER(merchant) LIKE LOWER($5))
-        AND ($6::text IS NULL OR LOWER(category::text) LIKE LOWER($6))
-        ORDER BY id DESC
-        LIMIT $7`,
-        [
-          userId,
-          decodedCursor,
-          startDate,
-          endDate,
-          search ? `%${search}%` : null,
-          category ? `%${category}%` : null,
-          config.paginationLimit + 1,
-        ],
-      );
-    } else {
-      result = await query(
-        `SELECT id, merchant, amount, receipt_date, category, currency
-        FROM receipts
-        WHERE user_id=$1
-        AND receipt_date >= $2
-        AND receipt_date < $3
-        AND ($4::text IS NULL OR LOWER(merchant) LIKE LOWER($4))
-        AND ($5::text IS NULL OR LOWER(category::text) LIKE LOWER($5))
-        ORDER BY id DESC
-        LIMIT $6`,
-        [
-          userId,
-          startDate,
-          endDate,
-          search ? `%${search}%` : null,
-          category ? `%${category}%` : null,
-          config.paginationLimit + 1,
-        ],
-      );
+    if (search) {
+      where.merchant = { contains: search, mode: "insensitive" };
     }
 
-    const hasNextPage = result.rowCount === config.paginationLimit + 1;
-
-    if (hasNextPage) {
-      result.rows.pop();
+    if (category) {
+      const normalized = category.toUpperCase();
+      if (isCategory(normalized)) where.category = normalized;
     }
 
-    const lastItem = result.rows[result.rows.length - 1];
+    if (nextCursor) {
+      const decodedId = Number(
+        Buffer.from(nextCursor, "base64").toString("utf-8"),
+      );
+      if (Number.isInteger(decodedId)) {
+        where.id = { lt: decodedId };
+      }
+    }
+
+    const receipts = await prisma.receipt.findMany({
+      where,
+      select: receiptSelect,
+      orderBy: { id: "desc" },
+      take: config.paginationLimit + 1,
+    });
+
+    const hasNextPage = receipts.length === config.paginationLimit + 1;
+    if (hasNextPage) receipts.pop();
+
+    const lastItem = receipts[receipts.length - 1];
     const newNextCursor =
       hasNextPage && lastItem
-        ? Buffer.from(lastItem.id.toString(), "utf-8").toString("base64")
+        ? Buffer.from(String(lastItem.id), "utf-8").toString("base64")
         : null;
 
-    const response = {
-      receipts: result.rows,
+    return {
+      receipts: receipts.map(toReceiptDTO),
       nextCursor: newNextCursor,
       hasNextPage,
     };
-
-    return response;
   } catch {
     throw createError(500, "Failed to fetch receipts");
   }
@@ -200,7 +233,6 @@ export async function updateReceiptService(
     throw createError(400, "Invalid receipt id");
   }
 
-  // Validation
   let receiptData;
   try {
     receiptData = receiptSchema.parse(body);
@@ -209,23 +241,31 @@ export async function updateReceiptService(
   }
 
   try {
-    const { rows, rowCount } = await query(
-      "UPDATE receipts SET merchant=$1, amount=$2, receipt_date=$3, category=$4, currency=$5 WHERE id=$6 AND user_id=$7 RETURNING *",
-      [
-        receiptData.merchant,
-        receiptData.amount,
-        receiptData.date,
-        receiptData.category,
-        receiptData.currency,
-        receiptId,
-        userId,
-      ],
-    );
-    if (rowCount === 0) {
-      throw createError(404, "Receipt not found or unauthorized");
-    }
-    return rows[0];
-  } catch {
+    return await prisma.$transaction(async (tx) => {
+      const { count } = await tx.receipt.updateMany({
+        where: { id: receiptId, userId },
+        data: {
+          merchant: receiptData.merchant,
+          amount: receiptData.amount,
+          receiptDate: new Date(receiptData.date),
+          category: receiptData.category,
+          currency: receiptData.currency,
+        },
+      });
+
+      if (count === 0) {
+        throw createError(404, "Receipt not found or unauthorized");
+      }
+
+      const updated = await tx.receipt.findUnique({
+        where: { id: receiptId },
+        select: receiptSelect,
+      });
+
+      return updated ? toReceiptDTO(updated) : null;
+    });
+  } catch (e) {
+    if (createError.isHttpError(e)) throw e;
     throw createError(500, "Failed to update receipt");
   }
 }
@@ -240,16 +280,23 @@ export async function deleteReceiptService(
   }
 
   try {
-    const { rowCount } = await query(
-      "DELETE FROM receipts WHERE id=$1 AND user_id=$2",
-      [receiptId, userId],
-    );
-    if (rowCount === 0) {
-      throw createError(404, "Receipt not found or unauthorized");
-    }
-    return null;
+    const result = await prisma.receipt.delete({
+      where: {
+        id: receiptId,
+        userId,
+      },
+      omit: { userId: true },
+    });
+
+    return result;
   } catch (e) {
     if (createError.isHttpError(e)) throw e;
+    if (
+      e instanceof Prisma.PrismaClientKnownRequestError &&
+      e.code === "P2025"
+    ) {
+      throw createError(404, "Receipt not found or unauthorized");
+    }
     throw createError(500, "Failed to delete receipt");
   }
 }

@@ -135,7 +135,7 @@ export async function fetchUserCategorySpending(
   const jsonData = (await res.json().catch(() => null)) as ApiResponse<
     {
       category: (typeof RECEIPT_CATEGORIES)[number];
-      total: string;
+      total: number;
     }[]
   > | null;
 

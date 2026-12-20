@@ -1,20 +1,39 @@
 import { jest, describe, beforeEach, it, expect } from "@jest/globals";
-import { ZodError } from "zod";
+import { Prisma } from "../../src/generated/prisma/client.js";
 
-const mockQuery =
-  jest.fn<
-    (
-      query: string,
-      params?: unknown[],
-    ) => Promise<{ rows: unknown[]; rowCount?: number | null }>
-  >();
+const mockCreate = jest.fn<(...args: unknown[]) => Promise<unknown>>();
+const mockFindMany = jest.fn<(...args: unknown[]) => Promise<unknown[]>>();
+const mockUpdateMany = jest.fn<(...args: unknown[]) => Promise<unknown>>();
+const mockFindUnique = jest.fn<(...args: unknown[]) => Promise<unknown>>();
+const mockDelete = jest.fn<(...args: unknown[]) => Promise<unknown>>();
+
+interface Tx {
+  receipt: {
+    updateMany: typeof mockUpdateMany;
+    findUnique: typeof mockFindUnique;
+  };
+}
+
+const mockTransaction = jest.fn<(cb: (tx: Tx) => unknown) => unknown>((cb) =>
+  cb({ receipt: { updateMany: mockUpdateMany, findUnique: mockFindUnique } }),
+);
+
 const mockReadFile = jest.fn<() => Promise<Buffer>>();
 const mockToBuffer = jest.fn<() => Promise<Buffer>>();
 const mockGenerateContent =
   jest.fn<(args: unknown) => Promise<{ text?: string | null }>>();
 
-jest.unstable_mockModule("../../src/lib/index.ts", () => ({
-  query: mockQuery,
+jest.unstable_mockModule("../../src/lib/prisma.ts", () => ({
+  prisma: {
+    receipt: {
+      create: mockCreate,
+      findMany: mockFindMany,
+      updateMany: mockUpdateMany,
+      findUnique: mockFindUnique,
+      delete: mockDelete,
+    },
+    $transaction: mockTransaction,
+  },
 }));
 
 jest.unstable_mockModule("fs/promises", () => ({
@@ -47,23 +66,45 @@ const {
 } = await import("../../src/services/receipt.service");
 
 const USER_ID = "user-1";
+const DATE = new Date("2026-06-01");
 
 const validReceipt = {
   merchant: "Starbucks",
   amount: 12.99,
   date: "2026-06-01",
-  category: "restaurant" as const,
+  category: "RESTAURANT" as const,
   currency: "USD",
 };
 
-const queryResult = (rows: unknown[], rowCount?: number | null) => ({
-  rows,
-  rowCount: rowCount ?? rows.length,
+// A row shaped like what Prisma returns for `receiptSelect`.
+const makeRow = (over: Record<string, unknown> = {}) => ({
+  id: 1,
+  merchant: "Starbucks",
+  amount: { toNumber: () => 12.99 },
+  receiptDate: DATE,
+  category: "RESTAURANT",
+  currency: "USD",
+  ...over,
+});
+
+// The shape a row is mapped to before it leaves the API.
+const makeDTO = (over: Record<string, unknown> = {}) => ({
+  id: 1,
+  merchant: "Starbucks",
+  amount: 12.99,
+  receipt_date: DATE,
+  category: "RESTAURANT",
+  currency: "USD",
+  ...over,
 });
 
 describe("receipt service", () => {
   beforeEach(() => {
-    mockQuery.mockReset();
+    mockCreate.mockReset();
+    mockFindMany.mockReset();
+    mockUpdateMany.mockReset();
+    mockFindUnique.mockReset();
+    mockDelete.mockReset();
     mockReadFile.mockReset();
     mockToBuffer.mockReset();
     mockGenerateContent.mockReset();
@@ -84,7 +125,7 @@ describe("receipt service", () => {
 
       expect(result).toEqual(validReceipt);
       expect(mockGenerateContent).toHaveBeenCalledWith(
-        expect.objectContaining({ model: "gemini-2.5-flash" }),
+        expect.objectContaining({ model: "gemini-3.5-flash" }),
       );
     });
 
@@ -100,17 +141,27 @@ describe("receipt service", () => {
       ).rejects.toMatchObject({ status: 415 });
     });
 
-    it("throws a 500 error when the model returns no text", async () => {
+    it("throws a 502 error when the model returns no text", async () => {
       mockReadFile.mockResolvedValue(Buffer.from("image-bytes"));
       mockToBuffer.mockResolvedValue(Buffer.from("optimized"));
       mockGenerateContent.mockResolvedValue({ text: "" });
 
       await expect(
         analyzeReceiptService("/tmp/receipt.jpg", "image/jpeg"),
-      ).rejects.toMatchObject({ status: 500 });
+      ).rejects.toMatchObject({ status: 502 });
     });
 
-    it("throws a ZodError when the model returns data that fails validation", async () => {
+    it("throws a 502 error when the model returns malformed JSON", async () => {
+      mockReadFile.mockResolvedValue(Buffer.from("image-bytes"));
+      mockToBuffer.mockResolvedValue(Buffer.from("optimized"));
+      mockGenerateContent.mockResolvedValue({ text: "not-json" });
+
+      await expect(
+        analyzeReceiptService("/tmp/receipt.jpg", "image/jpeg"),
+      ).rejects.toMatchObject({ status: 502 });
+    });
+
+    it("throws a 422 error when the model returns invalid receipt data", async () => {
       mockReadFile.mockResolvedValue(Buffer.from("image-bytes"));
       mockToBuffer.mockResolvedValue(Buffer.from("optimized"));
       mockGenerateContent.mockResolvedValue({
@@ -119,20 +170,45 @@ describe("receipt service", () => {
 
       await expect(
         analyzeReceiptService("/tmp/receipt.jpg", "image/jpeg"),
-      ).rejects.toBeInstanceOf(ZodError);
+      ).rejects.toMatchObject({ status: 422 });
+    });
+
+    it("retries the model call after a transient failure", async () => {
+      mockReadFile.mockResolvedValue(Buffer.from("image-bytes"));
+      mockToBuffer.mockResolvedValue(Buffer.from("optimized"));
+      mockGenerateContent
+        .mockRejectedValueOnce(new Error("transient failure"))
+        .mockResolvedValueOnce({ text: JSON.stringify(validReceipt) });
+
+      const result = await analyzeReceiptService(
+        "/tmp/receipt.jpg",
+        "image/jpeg",
+      );
+
+      expect(result).toEqual(validReceipt);
+      expect(mockGenerateContent).toHaveBeenCalledTimes(2);
     });
   });
 
   describe("saveReceiptService", () => {
-    it("saves a valid receipt and returns it", async () => {
-      mockQuery.mockResolvedValueOnce(queryResult([]));
+    it("saves a valid receipt and returns the mapped row", async () => {
+      mockCreate.mockResolvedValueOnce(makeRow());
 
       const result = await saveReceiptService(validReceipt, USER_ID);
 
-      expect(result).toEqual(validReceipt);
-      expect(mockQuery).toHaveBeenCalledWith(
-        expect.stringContaining("INSERT INTO receipts"),
-        [USER_ID, "Starbucks", 12.99, "2026-06-01", "restaurant", "USD"],
+      expect(result).toEqual(makeDTO());
+      expect(mockCreate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            merchant: "Starbucks",
+            amount: 12.99,
+            receiptDate: DATE,
+            category: "RESTAURANT",
+            currency: "USD",
+            userId: USER_ID,
+          }),
+          select: expect.any(Object),
+        }),
       );
     });
 
@@ -143,8 +219,8 @@ describe("receipt service", () => {
       ).rejects.toMatchObject({ status: 400 });
     });
 
-    it("throws a 500 error when the query fails", async () => {
-      mockQuery.mockRejectedValueOnce(new Error("db connection failed"));
+    it("throws a 500 error when the create fails", async () => {
+      mockCreate.mockRejectedValueOnce(new Error("db connection failed"));
 
       await expect(
         saveReceiptService(validReceipt, USER_ID),
@@ -156,8 +232,8 @@ describe("receipt service", () => {
     const date = new Date(2026, 5, 15); // June 2026
 
     it("returns receipts with a next cursor when there are more pages", async () => {
-      const rows = Array.from({ length: 11 }, (_, i) => ({ id: i + 1 }));
-      mockQuery.mockResolvedValueOnce(queryResult(rows, 11));
+      const rows = Array.from({ length: 11 }, (_, i) => makeRow({ id: i + 1 }));
+      mockFindMany.mockResolvedValueOnce(rows);
 
       const result = await getReceiptsService(
         USER_ID,
@@ -175,8 +251,10 @@ describe("receipt service", () => {
     });
 
     it("returns no next cursor when there are no more pages", async () => {
-      const rows = [{ id: 1 }, { id: 2 }];
-      mockQuery.mockResolvedValueOnce(queryResult(rows, 2));
+      mockFindMany.mockResolvedValueOnce([
+        makeRow({ id: 1 }),
+        makeRow({ id: 2 }),
+      ]);
 
       const result = await getReceiptsService(
         USER_ID,
@@ -187,24 +265,25 @@ describe("receipt service", () => {
       );
 
       expect(result.hasNextPage).toBe(false);
-      expect(result.receipts).toEqual(rows);
+      expect(result.receipts).toEqual([makeDTO({ id: 1 }), makeDTO({ id: 2 })]);
       expect(result.nextCursor).toBeNull();
     });
 
-    it("decodes the cursor and passes it to the query", async () => {
+    it("decodes the cursor and filters by id", async () => {
       const cursor = Buffer.from("42", "utf-8").toString("base64");
-      mockQuery.mockResolvedValueOnce(queryResult([]));
+      mockFindMany.mockResolvedValueOnce([]);
 
       await getReceiptsService(USER_ID, cursor, null, null, date);
 
-      expect(mockQuery).toHaveBeenCalledWith(
-        expect.stringContaining("id < $2"),
-        expect.arrayContaining(["42"]),
+      expect(mockFindMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ id: { lt: 42 } }),
+        }),
       );
     });
 
     it("applies search and category filters", async () => {
-      mockQuery.mockResolvedValueOnce(queryResult([]));
+      mockFindMany.mockResolvedValueOnce([]);
 
       await getReceiptsService(
         USER_ID,
@@ -214,14 +293,18 @@ describe("receipt service", () => {
         date,
       );
 
-      expect(mockQuery).toHaveBeenCalledWith(
-        expect.stringContaining("LOWER(merchant) LIKE LOWER($4)"),
-        expect.arrayContaining(["%starbucks%", "%restaurant%"]),
+      expect(mockFindMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            merchant: { contains: "starbucks", mode: "insensitive" },
+            category: "RESTAURANT",
+          }),
+        }),
       );
     });
 
     it("throws a 500 error when the query fails", async () => {
-      mockQuery.mockRejectedValueOnce(new Error("db connection failed"));
+      mockFindMany.mockRejectedValueOnce(new Error("db connection failed"));
 
       await expect(
         getReceiptsService(USER_ID, undefined, null, null, date),
@@ -247,29 +330,34 @@ describe("receipt service", () => {
       ).rejects.toMatchObject({ status: 400 });
     });
 
-    it("updates the receipt and returns the updated row", async () => {
-      const updated = { id: 1, ...validReceipt };
-      mockQuery.mockResolvedValueOnce(queryResult([updated], 1));
+    it("updates the receipt and returns the mapped row", async () => {
+      mockUpdateMany.mockResolvedValueOnce({ count: 1 });
+      mockFindUnique.mockResolvedValueOnce(makeRow());
 
       const result = await updateReceiptService("1", validReceipt, USER_ID);
 
-      expect(result).toEqual(updated);
-      expect(mockQuery).toHaveBeenCalledWith(
-        expect.stringContaining("UPDATE receipts"),
-        ["Starbucks", 12.99, "2026-06-01", "restaurant", "USD", 1, USER_ID],
+      expect(result).toEqual(makeDTO());
+      expect(mockUpdateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 1, userId: USER_ID },
+          data: expect.objectContaining({
+            category: "RESTAURANT",
+            receiptDate: DATE,
+          }),
+        }),
       );
     });
 
-    it("throws a 500 error when the receipt is not found", async () => {
-      mockQuery.mockResolvedValueOnce(queryResult([], 0));
+    it("throws a 404 error when the receipt is not found", async () => {
+      mockUpdateMany.mockResolvedValueOnce({ count: 0 });
 
       await expect(
         updateReceiptService("1", validReceipt, USER_ID),
-      ).rejects.toMatchObject({ status: 500 });
+      ).rejects.toMatchObject({ status: 404 });
     });
 
-    it("throws a 500 error when the query fails", async () => {
-      mockQuery.mockRejectedValueOnce(new Error("db connection failed"));
+    it("throws a 500 error when the transaction fails", async () => {
+      mockUpdateMany.mockRejectedValueOnce(new Error("db connection failed"));
 
       await expect(
         updateReceiptService("1", validReceipt, USER_ID),
@@ -284,28 +372,34 @@ describe("receipt service", () => {
       });
     });
 
-    it("deletes the receipt and returns null", async () => {
-      mockQuery.mockResolvedValueOnce(queryResult([], 1));
+    it("deletes the receipt scoped to the user", async () => {
+      const deleted = makeRow();
+      mockDelete.mockResolvedValueOnce(deleted);
 
       const result = await deleteReceiptService("1", USER_ID);
 
-      expect(result).toBeNull();
-      expect(mockQuery).toHaveBeenCalledWith(
-        expect.stringContaining("DELETE FROM receipts"),
-        [1, USER_ID],
-      );
+      expect(result).toEqual(deleted);
+      expect(mockDelete).toHaveBeenCalledWith({
+        where: { id: 1, userId: USER_ID },
+        omit: { userId: true },
+      });
     });
 
     it("throws a 404 error when the receipt is not found", async () => {
-      mockQuery.mockResolvedValueOnce(queryResult([], 0));
+      mockDelete.mockRejectedValueOnce(
+        new Prisma.PrismaClientKnownRequestError("not found", {
+          code: "P2025",
+          clientVersion: "test",
+        }),
+      );
 
       await expect(deleteReceiptService("1", USER_ID)).rejects.toMatchObject({
         status: 404,
       });
     });
 
-    it("throws a 500 error when the query fails", async () => {
-      mockQuery.mockRejectedValueOnce(new Error("db connection failed"));
+    it("throws a 500 error when the delete fails", async () => {
+      mockDelete.mockRejectedValueOnce(new Error("db connection failed"));
 
       await expect(deleteReceiptService("1", USER_ID)).rejects.toMatchObject({
         status: 500,

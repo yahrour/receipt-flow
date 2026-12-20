@@ -5,6 +5,15 @@ import prettierConfig from "eslint-config-prettier";
 import prettierPlugin from "eslint-plugin-prettier";
 
 export default defineConfig(
+  {
+    ignores: [
+      "node_modules/",
+      "dist/",
+      "coverage/",
+      "src/generated/",
+      "prisma7.config.ts",
+    ],
+  },
   eslint.configs.recommended,
   tseslint.configs.strict,
   tseslint.configs.stylistic,
@@ -26,8 +35,6 @@ export default defineConfig(
       "no-console": "off",
       "prefer-arrow-callback": "error",
     },
-
-    ignores: ["scripts/init.ts", "node_modules/", "dist/"],
   },
   prettierConfig,
 );

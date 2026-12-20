@@ -1,16 +1,13 @@
 import { betterAuth } from "better-auth";
-import { Pool } from "pg";
 import { env } from "../config/env.js";
 import { resend } from "./resend.js";
+import { prismaAdapter } from "better-auth/adapters/prisma";
+import { prisma } from "./prisma.js";
 
 export const auth = betterAuth({
   trustedOrigins: [env.FRONTEND_URL],
-  database: new Pool({
-    host: env.DB_HOST,
-    port: env.DB_PORT,
-    user: env.DB_USER,
-    password: env.DB_PASSWORD,
-    database: env.DB_NAME,
+  database: prismaAdapter(prisma, {
+    provider: "postgresql",
   }),
   emailAndPassword: {
     enabled: true,
