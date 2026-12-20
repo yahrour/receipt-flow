@@ -1,13 +1,13 @@
 import { jest, describe, beforeEach, it, expect } from "@jest/globals";
 import createError from "http-errors";
 
-const mockQuery =
-  jest.fn<
-    (query: string, params?: unknown[]) => Promise<{ rows: unknown[] }>
-  >();
+const mockUpsert = jest.fn<(...args: unknown[]) => Promise<unknown>>();
+const mockFindUnique = jest.fn<(...args: unknown[]) => Promise<unknown>>();
 
-jest.unstable_mockModule("../../src/lib/index.ts", () => ({
-  query: mockQuery,
+jest.unstable_mockModule("../../src/lib/prisma.ts", () => ({
+  prisma: {
+    userPreferences: { upsert: mockUpsert, findUnique: mockFindUnique },
+  },
 }));
 
 const { UpdatePreferencesService, GetPreferencesService } =
@@ -15,30 +15,26 @@ const { UpdatePreferencesService, GetPreferencesService } =
 
 const USER_ID = "user-1";
 
-const rows = (...rows: unknown[]) => ({ rows });
-
 describe("preferences service", () => {
   beforeEach(() => {
-    mockQuery.mockReset();
+    mockUpsert.mockReset();
+    mockFindUnique.mockReset();
   });
 
   describe("UpdatePreferencesService", () => {
     it("upserts the provided preferences and returns null", async () => {
-      mockQuery.mockResolvedValueOnce(rows());
+      mockUpsert.mockResolvedValueOnce({ id: 1, currency: "USD" });
 
       const result = await UpdatePreferencesService(USER_ID, {
         currency: "USD",
       });
 
       expect(result).toBeNull();
-      expect(mockQuery).toHaveBeenCalledWith(
-        expect.stringContaining("INSERT INTO user_preferences"),
-        [USER_ID, "USD"],
-      );
-      expect(mockQuery).toHaveBeenCalledWith(
-        expect.stringContaining("ON CONFLICT (user_id)"),
-        [USER_ID, "USD"],
-      );
+      expect(mockUpsert).toHaveBeenCalledWith({
+        where: { userId: USER_ID },
+        update: { currency: "USD" },
+        create: { currency: "USD", userId: USER_ID },
+      });
     });
 
     it("throws a 500 error when the body fails schema validation", async () => {
@@ -48,16 +44,16 @@ describe("preferences service", () => {
       ).rejects.toMatchObject({ status: 500 });
     });
 
-    it("rethrows http errors from the query layer", async () => {
-      mockQuery.mockRejectedValueOnce(createError(409, "conflict"));
+    it("rethrows http errors from the upsert", async () => {
+      mockUpsert.mockRejectedValueOnce(createError(409, "conflict"));
 
       await expect(
         UpdatePreferencesService(USER_ID, { currency: "USD" }),
       ).rejects.toMatchObject({ status: 409 });
     });
 
-    it("throws a 500 error when the query fails", async () => {
-      mockQuery.mockRejectedValueOnce(new Error("db connection failed"));
+    it("throws a 500 error when the upsert fails", async () => {
+      mockUpsert.mockRejectedValueOnce(new Error("db connection failed"));
 
       await expect(
         UpdatePreferencesService(USER_ID, { currency: "USD" }),
@@ -68,19 +64,25 @@ describe("preferences service", () => {
   describe("GetPreferencesService", () => {
     it("returns the user's preferences", async () => {
       const preference = { id: 1, currency: "USD" };
-      mockQuery.mockResolvedValueOnce(rows(preference));
+      mockFindUnique.mockResolvedValueOnce(preference);
 
       const result = await GetPreferencesService(USER_ID);
 
       expect(result).toEqual(preference);
-      expect(mockQuery).toHaveBeenCalledWith(
-        expect.stringContaining("FROM user_preferences"),
-        [USER_ID],
-      );
+      expect(mockFindUnique).toHaveBeenCalledWith({
+        where: { userId: USER_ID },
+        omit: { userId: true },
+      });
+    });
+
+    it("returns null when the user has no preferences row", async () => {
+      mockFindUnique.mockResolvedValueOnce(null);
+
+      await expect(GetPreferencesService(USER_ID)).resolves.toBeNull();
     });
 
     it("throws a 500 error when the query fails", async () => {
-      mockQuery.mockRejectedValueOnce(new Error("db connection failed"));
+      mockFindUnique.mockRejectedValueOnce(new Error("db connection failed"));
 
       await expect(GetPreferencesService(USER_ID)).rejects.toMatchObject({
         status: 500,
