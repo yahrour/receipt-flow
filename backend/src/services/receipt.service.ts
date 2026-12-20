@@ -1,4 +1,4 @@
-import { receiptSchema } from "../schema/index.js";
+import { receiptSchema, updateReceiptSchema } from "../schema/index.js";
 import createError from "http-errors";
 import type { ReceiptType } from "../controllers/receipts.controller.js";
 import { isValidId } from "../utils/index.js";
@@ -225,7 +225,7 @@ export async function getReceiptsService(
 
 export async function updateReceiptService(
   id: string | string[] | undefined,
-  body: ReceiptType,
+  body: Partial<ReceiptType>,
   userId: string,
 ) {
   const receiptId = Number(id);
@@ -235,22 +235,31 @@ export async function updateReceiptService(
 
   let receiptData;
   try {
-    receiptData = receiptSchema.parse(body);
+    receiptData = updateReceiptSchema.parse(body);
   } catch {
     throw createError(400, "Invalid receipt");
   }
 
+  if (Object.keys(receiptData).length === 0) {
+    throw createError(400, "No fields provided");
+  }
+
   try {
     return await prisma.$transaction(async (tx) => {
+      const data: Prisma.ReceiptUpdateManyMutationInput = {};
+      if (receiptData.merchant !== undefined)
+        data.merchant = receiptData.merchant;
+      if (receiptData.amount !== undefined) data.amount = receiptData.amount;
+      if (receiptData.category !== undefined)
+        data.category = receiptData.category;
+      if (receiptData.currency !== undefined)
+        data.currency = receiptData.currency;
+      if (receiptData.date !== undefined)
+        data.receiptDate = new Date(receiptData.date);
+
       const { count } = await tx.receipt.updateMany({
         where: { id: receiptId, userId },
-        data: {
-          merchant: receiptData.merchant,
-          amount: receiptData.amount,
-          receiptDate: new Date(receiptData.date),
-          category: receiptData.category,
-          currency: receiptData.currency,
-        },
+        data,
       });
 
       if (count === 0) {

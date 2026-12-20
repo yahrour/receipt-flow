@@ -42,5 +42,5 @@ receiptsRouter.post(
 );
 receiptsRouter.get("/", authMiddleware, getReceiptsController);
 receiptsRouter.post("/", authMiddleware, saveReceiptController);
-receiptsRouter.put("/:id", authMiddleware, updateReceiptController);
+receiptsRouter.patch("/:id", authMiddleware, updateReceiptController);
 receiptsRouter.delete("/:id", authMiddleware, deleteReceiptController);

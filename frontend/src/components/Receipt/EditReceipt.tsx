@@ -138,17 +138,24 @@ function Form({ merchant, amount, date, category, id, setIsOpen }: Props) {
   const navigate = useNavigate();
 
   const saveReceipt = async (formData: ReceiptSchema) => {
+    const dirtyFields = form.formState.dirtyFields;
+    const changed = Object.fromEntries(
+      Object.keys(dirtyFields).map((k) => [
+        k,
+        formData[k as keyof typeof formData],
+      ]),
+    ) as Partial<ReceiptSchema>;
+
+    const { date: changedDate, ...rest } = changed;
+
     const res = await fetch(env.API_BASE_URL + "/api/receipts/" + id, {
-      method: "PUT",
+      method: "PATCH",
       headers: {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        merchant: formData.merchant,
-        amount: formData.amount,
-        category: formData.category,
-        currency: formData.currency,
-        date: format(formData.date, "yyyy-MM-dd"),
+        ...rest,
+        ...(changedDate ? { date: format(changedDate, "yyyy-MM-dd") } : {}),
       }),
       credentials: "include",
     });
