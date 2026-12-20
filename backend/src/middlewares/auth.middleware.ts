@@ -5,7 +5,7 @@ import createError from "http-errors";
 
 export async function authMiddleware(
   req: Request,
-  res: Response,
+  _res: Response,
   next: NextFunction,
 ) {
   try {

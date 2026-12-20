@@ -20,6 +20,9 @@ export async function UpdatePreferencesService(
     return null;
   } catch (e) {
     if (createError.isHttpError(e)) throw e;
+    if (e instanceof z.ZodError) {
+      throw createError(422, "Failed to update");
+    }
     throw createError(500, "Failed to update");
   }
 }
