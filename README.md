@@ -124,7 +124,7 @@ The API is under `/api` and the protected routes expect a session cookie.
 | `POST`   | `/api/receipts/analyze`         | Upload an image and extract data  |
 | `GET`    | `/api/receipts`                 | List receipts for a month         |
 | `POST`   | `/api/receipts`                 | Save an extracted receipt         |
-| `PUT`    | `/api/receipts/:id`             | Update a receipt                  |
+| `PATCH`  | `/api/receipts/:id`             | Update a receipt                  |
 | `DELETE` | `/api/receipts/:id`             | Delete a receipt                  |
 | `GET`    | `/api/analytics/summary`        | Monthly totals and average        |
 | `GET`    | `/api/analytics/months-spending`| Spend per month for a year        |

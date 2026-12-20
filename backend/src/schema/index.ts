@@ -18,6 +18,8 @@ export const receiptSchema = z.object({
   currency: z.string().trim(),
 });
 
+export const updateReceiptSchema = receiptSchema.partial();
+
 export const updateEmailSchema = z.object({
   newEmail: z.email(),
   currentPassword: z

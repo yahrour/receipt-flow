@@ -323,11 +323,28 @@ describe("receipt service", () => {
       await expect(
         updateReceiptService(
           "1",
-          // @ts-expect-error deliberately missing receipt fields
-          { merchant: "Starbucks" } as unknown,
+          // @ts-expect-error invalid category value
+          { category: "NOPE" },
           USER_ID,
         ),
       ).rejects.toMatchObject({ status: 400 });
+    });
+
+    it("only updates the provided fields", async () => {
+      mockUpdateMany.mockResolvedValueOnce({ count: 1 });
+      mockFindUnique.mockResolvedValueOnce(makeRow({ merchant: "New Name" }));
+
+      const result = await updateReceiptService(
+        "1",
+        { merchant: "New Name" },
+        USER_ID,
+      );
+
+      expect(result).toEqual(makeDTO({ merchant: "New Name" }));
+      expect(mockUpdateMany).toHaveBeenCalledWith({
+        where: { id: 1, userId: USER_ID },
+        data: { merchant: "New Name" },
+      });
     });
 
     it("updates the receipt and returns the mapped row", async () => {
