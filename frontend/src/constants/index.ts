@@ -42,15 +42,15 @@ export const TABS = [
 ] as const;
 
 export const RECEIPT_CATEGORIES = [
-  "groceries",
-  "restaurant",
-  "transport",
-  "entertainment",
-  "health",
-  "shopping",
-  "utilities",
-  "travel",
-  "other",
+  "GROCERY",
+  "RESTAURANT",
+  "TRANSPORT",
+  "ENTERTAINMENT",
+  "HEALTH",
+  "SHOPPING",
+  "UTILITY",
+  "TRAVEL",
+  "OTHER",
 ] as const;
 
 export const DEFAULT_CURRENCY = "USD" as const;

@@ -1,12 +1,12 @@
 -- CreateEnum
-CREATE TYPE "Category" AS ENUM ('GROCERY', 'RESTAURANT', 'TRANSPORT', 'ENTERTAINMENT', 'HEALTH', 'SHOPPING', 'UTILITIES', 'TRAVEL', 'OTHER');
+CREATE TYPE "Category" AS ENUM ('GROCERY', 'RESTAURANT', 'TRANSPORT', 'ENTERTAINMENT', 'HEALTH', 'SHOPPING', 'UTILITY', 'TRAVEL', 'OTHER');
 
 -- CreateTable
 CREATE TABLE "receipts" (
     "id" SERIAL NOT NULL,
     "user_id" TEXT NOT NULL,
     "merchant" VARCHAR(255) NOT NULL,
-    "amount" DECIMAL(15,2) NOT NULL,
+    "amount" DECIMAL(15,2) NOT NULL CHECK (amount > 0),
     "receipt_date" DATE NOT NULL,
     "category" "Category" NOT NULL DEFAULT 'OTHER',
     "currency" CHAR(3) NOT NULL,
@@ -114,3 +114,20 @@ ALTER TABLE "session" ADD CONSTRAINT "session_userId_fkey" FOREIGN KEY ("userId"
 
 -- AddForeignKey
 ALTER TABLE "account" ADD CONSTRAINT "account_userId_fkey" FOREIGN KEY ("userId") REFERENCES "user"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- CreateFunction
+CREATE OR REPLACE FUNCTION create_default_user_preferences()
+RETURNS TRIGGER AS $$
+BEGIN
+  INSERT INTO user_preferences (user_id, currency)
+  VALUES (NEW.id, 'USD')
+  ON CONFLICT (user_id) DO NOTHING;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+-- CreateTrigger
+CREATE OR REPLACE TRIGGER on_user_created
+  AFTER INSERT ON "user"
+  FOR EACH ROW
+  EXECUTE FUNCTION create_default_user_preferences();

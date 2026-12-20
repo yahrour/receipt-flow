@@ -22,7 +22,7 @@ services:
     build:
       context: ./backend
       target: build
-    command: npx prisma db push
+    command: npx prisma migrate deploy
     networks:
       - app-network
     env_file:
