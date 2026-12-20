@@ -37,11 +37,11 @@ describe("preferences service", () => {
       });
     });
 
-    it("throws a 500 error when the body fails schema validation", async () => {
+    it("throws a 422 error when the body fails schema validation", async () => {
       await expect(
         // @ts-expect-error deliberately missing required fields
         UpdatePreferencesService(USER_ID, {} as unknown),
-      ).rejects.toMatchObject({ status: 500 });
+      ).rejects.toMatchObject({ status: 422 });
     });
 
     it("rethrows http errors from the upsert", async () => {

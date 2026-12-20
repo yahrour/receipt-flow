@@ -129,16 +129,9 @@ export async function analyzeReceiptService(
 }
 
 export async function saveReceiptService(body: ReceiptType, userId: string) {
-  // Validation
-  let receiptData;
   try {
-    receiptData = receiptSchema.parse(body);
-  } catch {
-    throw createError(400, "Invalid receipt");
-  }
+    const receiptData = receiptSchema.parse(body);
 
-  // Saving
-  try {
     const created = await prisma.receipt.create({
       data: {
         merchant: receiptData.merchant,
@@ -152,7 +145,10 @@ export async function saveReceiptService(body: ReceiptType, userId: string) {
     });
 
     return toReceiptDTO(created);
-  } catch {
+  } catch (e) {
+    if (e instanceof z.ZodError) {
+      throw createError(400, "Invalid receipt");
+    }
     throw createError(500, "Failed to save receipt");
   }
 }
@@ -233,10 +229,8 @@ export async function updateReceiptService(
     throw createError(400, "Invalid receipt id");
   }
 
-  let receiptData;
-  try {
-    receiptData = updateReceiptSchema.parse(body);
-  } catch {
+  const { data: receiptData, success } = updateReceiptSchema.safeParse(body);
+  if (!success) {
     throw createError(400, "Invalid receipt");
   }
 
