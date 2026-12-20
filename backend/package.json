@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "init": "tsx --env-file .env scripts/init.ts",
+    "postinstall": "prisma generate",
     "build": "tsc",
     "start": "node --env-file .env dist/app.js",
     "dev": "tsx --env-file .env --watch src/app.ts",
