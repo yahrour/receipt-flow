@@ -100,7 +100,7 @@ function Form({ merchant, amount, date, category, id, setIsOpen }: Props) {
       merchant: merchant || "",
       amount: typeof amount === "number" ? String(amount) : amount,
       date: date ? new Date(date) : new Date(),
-      category: category || "other",
+      category: category || "OTHER",
       currency: currency || DEFAULT_CURRENCY,
     },
   });
