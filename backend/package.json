@@ -11,23 +11,15 @@
     "type-check": "tsc --noEmit",
     "lint": "eslint .",
     "lint:fix": "eslint --fix .",
+    "lint:staged": "eslint --fix --no-warn-ignored",
     "format": "prettier --write .",
+    "format:staged": "prettier --write --ignore-unknown",
     "format:check": "prettier --check .",
-    "prepare": "husky",
     "test": "node --experimental-vm-modules --env-file-if-exists .env node_modules/.bin/jest",
     "test:watch": "node --experimental-vm-modules --env-file-if-exists .env node_modules/.bin/jest --watch",
     "test:coverage": "node --experimental-vm-modules --env-file-if-exists .env node_modules/.bin/jest --coverage"
   },
   "type": "module",
-  "lint-staged": {
-    "*.{js,ts}": [
-      "npm --prefix ./ run lint:fix",
-      "npm --prefix ./ run format"
-    ],
-    "*.{json,yml,yaml,md}": [
-      "npm --prefix ./ run format"
-    ]
-  },
   "dependencies": {
     "@google/genai": "^1.46.0",
     "@prisma/adapter-pg": "^7.10.1",
@@ -61,10 +53,8 @@
     "eslint": "^10.1.0",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-prettier": "^5.5.5",
-    "husky": "^9.1.7",
     "jest": "^30.4.2",
     "jiti": "^2.7.0",
-    "lint-staged": "^16.4.0",
     "prettier": "^3.8.1",
     "prisma": "^7.10.1",
     "ts-jest": "^29.4.12",

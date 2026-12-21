@@ -1,0 +1,28 @@
+{
+  "name": "receipt-flow",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "prepare": "husky"
+  },
+  "lint-staged": {
+    "backend/**/*.{ts,js}": [
+      "npm --prefix backend run lint:staged",
+      "npm --prefix backend run format:staged"
+    ],
+    "backend/**/*.{json,yml,yaml,md}": [
+      "npm --prefix backend run format:staged"
+    ],
+    "frontend/**/*.{ts,tsx,js,jsx}": [
+      "npm --prefix frontend run lint:staged",
+      "npm --prefix frontend run format:staged"
+    ],
+    "frontend/**/*.{json,md,css}": [
+      "npm --prefix frontend run format:staged"
+    ]
+  },
+  "devDependencies": {
+    "husky": "^9.1.7",
+    "lint-staged": "^16.4.0"
+  }
+}
