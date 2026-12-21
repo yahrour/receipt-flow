@@ -80,7 +80,7 @@ export function ManageSessions({
         aria-expanded={activeSection === "session"}
         aria-controls="manage-sessions-panel"
         className={cn(
-          "w-full text-left cursor-pointer bg-white hover:bg-white/50 transition group flex items-center gap-4 p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
+          "w-full text-left cursor-pointer bg-card hover:bg-muted/50 active:bg-muted/70 transition-colors group flex items-center gap-4 p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
           activeSection === "session"
             ? "rounded-tl-2xl rounded-tr-2xl"
             : "rounded-2xl",
@@ -89,12 +89,15 @@ export function ManageSessions({
           setActiveSection(activeSection === "session" ? null : "session")
         }
       >
-        <div className="bg-gray-100 p-2 rounded-full">
-          <MonitorSmartphone size={18} className="text-gray-400 stroke-2" />
+        <div className="bg-muted p-2 rounded-full">
+          <MonitorSmartphone
+            size={18}
+            className="text-muted-foreground stroke-2"
+          />
         </div>
         <div className="space-y-1">
           <p className="text-sm font-medium">Active sessions</p>
-          <p className="text-xs text-gray-500">
+          <p className="text-xs text-muted-foreground">
             {sessions?.data?.length || 0} devices
           </p>
         </div>
@@ -109,7 +112,7 @@ export function ManageSessions({
             transition={{ duration: 0.3, ease: "easeOut" }}
             style={{ overflow: "hidden" }}
           >
-            <div className="w-full border-t bg-white rounded-bl-2xl rounded-br-2xl">
+            <div className="w-full border-t bg-card rounded-bl-2xl rounded-br-2xl">
               {sessions?.data?.length ? (
                 sessions.data.map((session) => (
                   <SessionItem
@@ -123,7 +126,9 @@ export function ManageSessions({
                   />
                 ))
               ) : (
-                <p className="p-4 text-sm text-gray-500">No active sessions.</p>
+                <p className="p-4 text-sm text-muted-foreground">
+                  No active sessions.
+                </p>
               )}
             </div>
           </motion.div>
@@ -184,17 +189,20 @@ function SessionItem({
   return (
     <div className="flex items-center justify-between p-4">
       <div className="flex items-center gap-4">
-        <MonitorSmartphone size={18} className="text-gray-400 stroke-2" />
+        <MonitorSmartphone
+          size={18}
+          className="text-muted-foreground stroke-2"
+        />
         <div className="space-y-1">
           <p className="text-sm font-medium">
             {label}
             {isCurrent && (
-              <span className="ml-2 rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-normal text-gray-500">
+              <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-[10px] font-normal text-muted-foreground">
                 This device
               </span>
             )}
           </p>
-          <p className="text-xs text-gray-500 flex items-center gap-1">
+          <p className="flex items-center gap-1 text-xs text-muted-foreground">
             <Clock size={12} />
             {timeAgo(session.createdAt)}
           </p>
@@ -202,7 +210,7 @@ function SessionItem({
       </div>
       <Button
         variant="ghost"
-        className="h-10 px-4 text-xs text-red-500 hover:bg-transparent hover:text-red-600"
+        className="h-10 px-4 text-xs text-destructive hover:bg-transparent"
         disabled={isRevoking}
         onClick={() =>
           onRequestRevoke({

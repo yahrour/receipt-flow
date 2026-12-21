@@ -1,7 +1,8 @@
 import { authClient } from "@/lib/auth";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
+import { ChevronLeft } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
 import { ManageEmail } from "./ManageEmail";
 import { ManagePassword } from "./ManagePassword";
@@ -34,8 +35,17 @@ export function Security() {
   }
 
   return (
-    <div className="space-y-8 max-w-xl mx-auto">
-      <h1 className="text-3xl font-medium">Security</h1>
+    <div className="space-y-8 mx-auto">
+      <div className="space-y-2">
+        <Link
+          to="/account"
+          className="inline-flex items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <ChevronLeft className="size-4" />
+          Account
+        </Link>
+        <h1 className="font-heading text-3xl font-medium">Security</h1>
+      </div>
       <div className="space-y-4">
         <ManageEmail
           activeSection={activeSection}

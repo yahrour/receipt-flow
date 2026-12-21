@@ -1,3 +1,5 @@
+import { Link } from "react-router";
+import { ChevronLeft } from "lucide-react";
 import { FieldLabel } from "@/components/ui/field";
 import {
   Select,
@@ -40,13 +42,22 @@ export default function Settings() {
   };
 
   return (
-    <div className="space-y-8 max-w-xl mx-auto">
-      <h1 className="text-3xl font-medium">Settings</h1>
+    <div className="space-y-8 mx-auto">
       <div className="space-y-2">
-        <span className="block text-gray-500 text-sm font-medium">
+        <Link
+          to="/account"
+          className="inline-flex items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <ChevronLeft className="size-4" />
+          Account
+        </Link>
+        <h1 className="font-heading text-3xl font-medium">Settings</h1>
+      </div>
+      <div className="space-y-2">
+        <span className="block text-sm font-medium text-muted-foreground">
           CURRENCY
         </span>
-        <div className="bg-white p-6 space-y-2 rounded-md">
+        <div className="bg-card space-y-2 rounded-2xl p-6">
           <FieldLabel htmlFor="currency">Display Currency</FieldLabel>
           {isLoading ? (
             <Skeleton className="h-9 w-full" />
@@ -74,10 +85,10 @@ export default function Settings() {
               </SelectContent>
             </Select>
           )}
-          <p className="text-xs text-gray-500">
+          <p className="text-xs text-muted-foreground">
             Used to format amounts across the app.
           </p>
-          {error && <p className="text-red-500 text-sm">{error}</p>}
+          {error && <p className="text-sm text-destructive">{error}</p>}
         </div>
       </div>
     </div>

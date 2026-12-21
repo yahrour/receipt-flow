@@ -91,7 +91,7 @@ export function ManagePassword({
         aria-expanded={activeSection === "password"}
         aria-controls="manage-password-panel"
         className={cn(
-          "w-full text-left cursor-pointer bg-white hover:bg-white/50 transition group flex items-center gap-4 p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
+          "w-full text-left cursor-pointer bg-card hover:bg-muted/50 active:bg-muted/70 transition-colors group flex items-center gap-4 p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
           activeSection === "password"
             ? "rounded-tl-2xl rounded-tr-2xl"
             : "rounded-2xl",
@@ -101,12 +101,14 @@ export function ManagePassword({
           setMessage(null);
         }}
       >
-        <div className="bg-gray-100 p-2 rounded-full">
-          <KeyRound size={18} className="text-gray-400 stroke-2" />
+        <div className="bg-muted p-2 rounded-full">
+          <KeyRound size={18} className="text-muted-foreground stroke-2" />
         </div>
         <div className="space-y-1">
           <p className="text-sm font-medium">Password</p>
-          <p className="text-xs text-gray-500">{lastUpdated || "Never"}</p>
+          <p className="text-xs text-muted-foreground">
+            {lastUpdated || "Never"}
+          </p>
         </div>
       </button>
       <AnimatePresence>
@@ -122,7 +124,7 @@ export function ManagePassword({
             <motion.form
               // eslint-disable-next-line @typescript-eslint/no-misused-promises
               onSubmit={form.handleSubmit(onSubmit)}
-              className="w-full bg-white border-t rounded-bl-2xl rounded-br-2xl p-4 flex flex-col gap-4"
+              className="w-full bg-card border-t rounded-bl-2xl rounded-br-2xl p-4 flex flex-col gap-4"
             >
               <FieldGroup className="flex flex-col gap-6">
                 <Controller
@@ -230,7 +232,7 @@ export function ManagePassword({
                     onCheckedChange={(checked) =>
                       setRevokeOtherSessions(checked === true)
                     }
-                    className="border-gray-500"
+                    className="border-muted-foreground"
                   />
                   <label
                     htmlFor="revoke-sessions"
@@ -257,7 +259,7 @@ export function ManagePassword({
                 </Button>
                 <Button
                   type="submit"
-                  className="py-5 cursor-pointer bg-black text-white hover:bg-black/80 w-[25%]"
+                  className="py-5 cursor-pointer w-[25%]"
                   disabled={form.formState.isSubmitting}
                 >
                   {form.formState.isSubmitting ? <Spinner /> : "Update"}
