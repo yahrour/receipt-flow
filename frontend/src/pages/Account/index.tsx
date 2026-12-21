@@ -25,7 +25,7 @@ export function Account() {
 
   return (
     <div className="space-y-8 mx-auto">
-      <h1 className="text-3xl font-medium">Account</h1>
+      <h1 className="font-heading text-3xl font-medium">Account</h1>
       <div className="space-y-4">
         <Header session={session} isLoading={isLoading} />
         {session && (
@@ -60,20 +60,22 @@ function Header({
 
   if (!session) {
     return (
-      <div className="bg-white flex items-center gap-4 p-4 rounded-2xl">
-        <div className="bg-gray-100 p-4 rounded-full">
-          <UserCircle size={24} className="text-gray-400 stroke-2" />
+      <div className="bg-card flex items-center gap-4 p-4 rounded-2xl">
+        <div className="bg-muted p-4 rounded-full">
+          <UserCircle size={24} className="text-muted-foreground stroke-2" />
         </div>
         <div className="space-y-1">
           <p className="text-sm font-medium">Not signed in</p>
-          <p className="text-xs text-gray-500">Sign in to sync your receipts</p>
+          <p className="text-xs text-muted-foreground">
+            Sign in to sync your receipts
+          </p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="bg-white flex items-center gap-4 p-4 rounded-2xl">
+    <div className="bg-card flex items-center gap-4 p-4 rounded-2xl">
       {session.image ? (
         <img
           src={session.image}
@@ -81,13 +83,13 @@ function Header({
           className="rounded-full size-14 stroke-2"
         />
       ) : (
-        <div className="bg-gray-100 p-4 rounded-full">
-          <UserCircle size={24} className="text-gray-400 stroke-2" />
+        <div className="bg-muted p-4 rounded-full">
+          <UserCircle size={24} className="text-muted-foreground stroke-2" />
         </div>
       )}
       <div className="space-y-1">
         <p className="text-sm font-medium">{session.name}</p>
-        <p className="text-sm text-gray-500">{session.email}</p>
+        <p className="text-sm text-muted-foreground">{session.email}</p>
       </div>
     </div>
   );
@@ -126,7 +128,7 @@ function SignMethods({
           to="/signUp"
           className={cn(
             buttonVariants({ variant: "outline" }),
-            "flex-1 py-5 bg-white shadow-none",
+            "flex-1 py-5 bg-card shadow-none",
           )}
         >
           <UserPlus />
@@ -164,17 +166,17 @@ function Tab({
   return (
     <Link
       to={link}
-      className="bg-white hover:bg-white/50 transition group flex items-center gap-4 p-4 rounded-2xl"
+      className="bg-card hover:bg-muted/50 active:bg-muted/70 transition-colors group flex items-center gap-4 p-4 rounded-2xl"
     >
-      <div className="bg-gray-100 p-2 rounded-full">
-        <Icon size={18} className="text-gray-400 stroke-2" />
+      <div className="bg-muted p-2 rounded-full">
+        <Icon size={18} className="text-muted-foreground stroke-2" />
       </div>
       <div className="space-y-1">
         <p className="text-sm font-medium">{title}</p>
-        <p className="text-xs text-gray-500">{description}</p>
+        <p className="text-xs text-muted-foreground">{description}</p>
       </div>
       <ChevronRight
-        className="text-gray-400 ml-auto group-hover:translate-x-1 transition-transform"
+        className="text-muted-foreground ml-auto group-hover:translate-x-1 transition-transform"
         size={18}
       />
     </Link>
