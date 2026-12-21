@@ -1,6 +1,6 @@
 import type { RECEIPT_CATEGORIES } from "@/constants";
 import { queryClient } from "@/main";
-import { fetchUserPreferences, handleDeleteReceipt } from "@/services/api";
+import { deleteReceipt, fetchUserPreferences } from "@/services/api";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { useSwipeable } from "react-swipeable";
@@ -28,7 +28,7 @@ export function Receipt({ receipt, firstOne, lastOne }: Props) {
     queryFn: fetchUserPreferences,
   });
   const mutate = useMutation({
-    mutationFn: handleDeleteReceipt,
+    mutationFn: deleteReceipt,
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["receipts"] });
     },
@@ -68,7 +68,7 @@ export function Receipt({ receipt, firstOne, lastOne }: Props) {
       position: "top-center",
     });
     const result = await mutate.mutateAsync(id);
-    if (result?.success) {
+    if (result.success) {
       toast.update(toastId, {
         autoClose: 2000,
         render: "Receipt deleted",

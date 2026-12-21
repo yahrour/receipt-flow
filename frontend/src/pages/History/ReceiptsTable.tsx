@@ -8,30 +8,19 @@ import {
   TableRow,
 } from "../../components/ui/table";
 import {
+  deleteReceipt,
   fetchReceipts,
   fetchUserPreferences,
-  handleDeleteReceipt,
 } from "@/services/api";
 import { Spinner } from "../../components/ui/spinner";
 import { format } from "date-fns";
-import {
-  Car,
-  Film,
-  HeartPulse,
-  Plane,
-  ReceiptText,
-  ShoppingBag,
-  ShoppingBasket,
-  Trash2,
-  UtensilsCrossed,
-  Zap,
-  type LucideIcon,
-} from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import { toast } from "react-toastify";
 import { queryClient } from "@/main";
 import { EditReceiptDialog } from "../../components/Receipt/EditReceipt";
 import { ReceiptEmptyState } from "../../components/Receipt/ReceiptEmptyState";
+import { ReceiptIcon } from "../../components/Receipt/ReceiptIcon";
 
 export function ReceiptsTable({
   search,
@@ -67,7 +56,7 @@ export function ReceiptsTable({
   });
 
   const mutate = useMutation({
-    mutationFn: handleDeleteReceipt,
+    mutationFn: deleteReceipt,
     onSuccess: async () => {
       void queryClient.invalidateQueries({ queryKey: ["receipts"] });
       await refetch();
@@ -93,7 +82,7 @@ export function ReceiptsTable({
       position: "top-center",
     });
     const result = await mutate.mutateAsync(id);
-    if (result?.success) {
+    if (result.success) {
       toast.update(toastId, {
         render: "Receipt deleted",
         type: "success",
@@ -140,7 +129,7 @@ export function ReceiptsTable({
                       (receipt.merchant.length > 20 ? "..." : "")}
                   </TableCell>
                   <TableCell>
-                    <ReceiptIcon category={receipt.category} />
+                    <ReceiptIcon category={receipt.category} showLabel />
                   </TableCell>
                   <TableCell className="text-right font-medium space-x-0.5">
                     <span>-</span>
@@ -181,74 +170,5 @@ export function ReceiptsTable({
         </Button>
       )}
     </>
-  );
-}
-
-function ReceiptIcon({ category }: { category: string }) {
-  // 1. Define the configuration for each category
-  const configs: Record<
-    string,
-    { icon: LucideIcon; colorClass: string; bgClass: string }
-  > = {
-    groceries: {
-      icon: ShoppingBasket,
-      colorClass: "text-green-500",
-      bgClass: "bg-green-100/50",
-    },
-    restaurant: {
-      icon: UtensilsCrossed,
-      colorClass: "text-orange-500",
-      bgClass: "bg-orange-100/50",
-    },
-    transport: {
-      icon: Car,
-      colorClass: "text-blue-500",
-      bgClass: "bg-blue-100/50",
-    },
-    entertainment: {
-      icon: Film,
-      colorClass: "text-purple-500",
-      bgClass: "bg-purple-100/50",
-    },
-    health: {
-      icon: HeartPulse,
-      colorClass: "text-red-500",
-      bgClass: "bg-red-100/50",
-    },
-    shopping: {
-      icon: ShoppingBag,
-      colorClass: "text-pink-500",
-      bgClass: "bg-pink-100/50",
-    },
-    utilities: {
-      icon: Zap,
-      colorClass: "text-yellow-500",
-      bgClass: "bg-yellow-100/50",
-    },
-    travel: {
-      icon: Plane,
-      colorClass: "text-cyan-500",
-      bgClass: "bg-cyan-100/50",
-    },
-  };
-
-  // 2. Get the config based on the category, or fallback to default
-  const {
-    icon: Icon,
-    colorClass,
-    bgClass,
-  } = configs[category.toLowerCase()] || {
-    icon: ReceiptText,
-    colorClass: "text-slate-600",
-    bgClass: "bg-slate-100",
-  };
-
-  return (
-    <div
-      className={`${bgClass} py-1 px-2 space-x-2 rounded-md inline-flex items-center justify-center`}
-    >
-      <Icon className={`${colorClass} size-4`} />
-      <span className={`capitalize text-sm ${colorClass}`}>{category}</span>
-    </div>
   );
 }

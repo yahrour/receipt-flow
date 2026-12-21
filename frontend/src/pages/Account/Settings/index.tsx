@@ -9,11 +9,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { env } from "@/config/env";
 import { CURRENCIES } from "@/constants";
 import { queryClient } from "@/main";
-import { fetchUserPreferences } from "@/services/api";
-import type { ApiResponse } from "@/types";
+import { fetchUserPreferences, updatePreferences } from "@/services/api";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -24,26 +22,6 @@ export default function Settings() {
     queryKey: ["preferences"],
     queryFn: fetchUserPreferences,
   });
-
-  const updatePreferences = async (currency: string) => {
-    const res = await fetch(env.API_BASE_URL + "/api/preferences", {
-      method: "PATCH",
-      body: JSON.stringify({ currency }),
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-    });
-
-    if (!res.ok) {
-      throw new Error("Failed to update, Please try again");
-    }
-
-    const jsonData = (await res.json()) as ApiResponse;
-    if (jsonData.success === false) {
-      throw new Error(
-        jsonData.message || "Failed to update, Please try again.",
-      );
-    }
-  };
 
   const mutation = useMutation({
     mutationFn: updatePreferences,
