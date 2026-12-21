@@ -1,42 +1,35 @@
 import { receiptSchema } from "@/schema";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { CircleAlert, Store } from "lucide-react";
+import { CircleAlert } from "lucide-react";
 import { useState } from "react";
-import { Controller, useForm } from "react-hook-form";
-import type z from "zod";
-import {
-  Field,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from "../../components/ui/field";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from "../../components/ui/input-group";
-import { Button } from "../../components/ui/button";
-import { Spinner } from "../../components/ui/spinner";
-import { DatePicker } from "./DatePicker";
+import { useForm } from "react-hook-form";
+import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { env } from "@/config/env";
 import { useNavigate } from "react-router";
-import type { ApiResponse, Message } from "@/types";
-import { DEFAULT_CURRENCY, RECEIPT_CATEGORIES } from "@/constants";
-import type { ReceiptSchema } from "./types";
+import type { Message, ReceiptCategory } from "@/types";
+import { DEFAULT_CURRENCY } from "@/constants";
+import type { ReceiptFormValues, ReceiptSchema } from "./types";
 import { queryClient } from "@/main";
 import { format } from "date-fns";
+import { fetchUserPreferences, saveReceipt } from "@/services/api";
+import { ReceiptFields } from "@/components/Receipt/ReceiptFields";
+import { FormMessage } from "@/components/FormMessage";
 
-type ReceiptFormValues = z.input<typeof receiptSchema>;
 type Props = {
   merchant?: string;
   amount?: number;
   date?: Date;
-  category?: (typeof RECEIPT_CATEGORIES)[number];
+  category?: ReceiptCategory;
 };
 
 export default function Form({ merchant, amount, date, category }: Props) {
-  const [currency, setCurrency] = useState<string | null>(null);
+  const { data: preferences } = useQuery({
+    queryKey: ["preferences"],
+    queryFn: fetchUserPreferences,
+  });
+  const currency = preferences?.data.currency ?? DEFAULT_CURRENCY;
+
   const form = useForm<ReceiptFormValues, unknown, ReceiptSchema>({
     resolver: zodResolver(receiptSchema),
     defaultValues: {
@@ -48,68 +41,9 @@ export default function Form({ merchant, amount, date, category }: Props) {
     },
   });
 
-  const fetchPreferences = async () => {
-    const res = await fetch(env.API_BASE_URL + "/api/preferences", {
-      credentials: "include",
-    });
-
-    const jsonData = (await res.json().catch(() => null)) as ApiResponse<{
-      id: number;
-      currency: string;
-    }> | null;
-
-    if (!res.ok) {
-      throw new Error(jsonData?.message || "Failed to fetch preferences");
-    }
-
-    if (jsonData?.data.currency) {
-      setCurrency(jsonData.data.currency);
-    } else {
-      setCurrency(DEFAULT_CURRENCY);
-    }
-
-    return jsonData;
-  };
-
-  useQuery({
-    queryKey: ["preferences"],
-    queryFn: fetchPreferences,
-  });
-
   const [message, setMessage] = useState<Message | null>(null);
 
   const navigate = useNavigate();
-
-  const saveReceipt = async (formData: ReceiptSchema) => {
-    const res = await fetch(env.API_BASE_URL + "/api/receipts", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        merchant: formData.merchant,
-        amount: formData.amount,
-        category: formData.category,
-        currency: formData.currency,
-        date: format(formData.date, "yyyy-MM-dd"),
-      }),
-      credentials: "include",
-    });
-
-    const jsonData = (await res.json().catch(() => null)) as ApiResponse | null;
-
-    if (!res.ok) {
-      throw new Error(
-        jsonData?.message || "We couldn't save the receipt, Please try again.",
-      );
-    }
-
-    if (jsonData?.success === false) {
-      throw new Error(
-        jsonData.message || "We couldn't save the receipt, Please try again.",
-      );
-    }
-  };
 
   const mutation = useMutation({
     mutationFn: saveReceipt,
@@ -128,18 +62,12 @@ export default function Form({ merchant, amount, date, category }: Props) {
 
   const onSubmit = (data: ReceiptSchema) => {
     setMessage(null);
-    if (!currency) {
-      return setMessage({
-        success: false,
-        message: "Please select the preferred currency in the account settings",
-      });
-    }
     mutation.mutate({
       merchant: data.merchant,
       amount: data.amount,
       category: data.category,
-      date: data.date,
-      currency: currency,
+      currency,
+      date: format(data.date, "yyyy-MM-dd"),
     });
   };
 
@@ -166,120 +94,8 @@ export default function Form({ merchant, amount, date, category }: Props) {
           </p>
         </div>
       </div>
-      <FieldGroup className="flex flex-col gap-4">
-        <Controller
-          name="merchant"
-          control={form.control}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="merchant">Merchant</FieldLabel>
-
-              <InputGroup>
-                <InputGroupInput
-                  {...field}
-                  id="merchant"
-                  aria-invalid={fieldState.invalid}
-                  autoComplete="off"
-                  placeholder="e.g. Whole Foods"
-                  className="placeholder:text-sm placeholder:tracking-wider"
-                />
-                <InputGroupAddon align="inline-start">
-                  <Store className="text-muted-foreground" />
-                </InputGroupAddon>
-              </InputGroup>
-
-              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-            </Field>
-          )}
-        />
-        <Controller
-          name="amount"
-          control={form.control}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="amount">Amount</FieldLabel>
-
-              <InputGroup>
-                <InputGroupInput
-                  id="amount"
-                  name={field.name}
-                  ref={field.ref}
-                  onBlur={field.onBlur}
-                  onChange={field.onChange}
-                  value={
-                    typeof field.value === "string" ||
-                    typeof field.value === "number"
-                      ? String(field.value)
-                      : ""
-                  }
-                  type="text"
-                  inputMode="decimal"
-                  aria-invalid={fieldState.invalid}
-                  autoComplete="off"
-                  placeholder="0.00"
-                  className="placeholder:text-sm placeholder:tracking-wider"
-                />
-                <InputGroupAddon align="inline-start">
-                  <span className="text-muted-foreground">{currency}</span>
-                </InputGroupAddon>
-              </InputGroup>
-              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-            </Field>
-          )}
-        />
-
-        <Controller
-          name="date"
-          control={form.control}
-          render={() => (
-            <Field>
-              <FieldLabel htmlFor="date">Date</FieldLabel>
-              <DatePicker defaultValue={form.getValues("date")} form={form} />
-            </Field>
-          )}
-        />
-
-        <Controller
-          name="category"
-          control={form.control}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="category">Category</FieldLabel>
-
-              <div className="flex flex-wrap gap-2">
-                {RECEIPT_CATEGORIES.map((category) => {
-                  const isSelected = category === field.value;
-
-                  return (
-                    <button
-                      key={category}
-                      type="button"
-                      aria-pressed={isSelected}
-                      onClick={() => field.onChange(category)}
-                      className={
-                        "px-3.5 py-1.5 rounded-xl text-xs font-medium capitalize transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 " +
-                        (isSelected
-                          ? "bg-primary text-primary-foreground"
-                          : "bg-secondary text-muted-foreground hover:bg-border")
-                      }
-                    >
-                      {category}
-                    </button>
-                  );
-                })}
-              </div>
-              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-            </Field>
-          )}
-        />
-      </FieldGroup>
-      {message && (
-        <p
-          className={`text-sm ${message.success ? "text-green-500" : "text-red-500"}`}
-        >
-          {message.message}
-        </p>
-      )}
+      <ReceiptFields form={form} currency={currency} />
+      <FormMessage message={message} />
       <Button
         type="submit"
         className="w-full py-5 cursor-pointer "

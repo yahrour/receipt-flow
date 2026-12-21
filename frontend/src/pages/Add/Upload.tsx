@@ -1,42 +1,15 @@
 import { useDropzone } from "react-dropzone";
 import React, { useState } from "react";
 import { Upload as UploadIcon } from "lucide-react";
-import { env } from "@/config/env";
 import { receiptSchema } from "@/schema";
 import { Spinner } from "../../components/ui/spinner";
 import { Button } from "../../components/ui/button";
 import { useMutation } from "@tanstack/react-query";
-import type { ApiResponse } from "@/types";
 import type { ReceiptSchema } from "./types";
+import { analyzeReceipt } from "@/services/api";
 
-async function uploadReceipt(formData: FormData) {
-  const res = await fetch(env.API_BASE_URL + "/api/receipts/analyze", {
-    method: "POST",
-    body: formData,
-    credentials: "include",
-  });
-
-  const jsonData = (await res
-    .json()
-    .catch(() => null)) as ApiResponse<ReceiptSchema> | null;
-
-  if (!res.ok) {
-    throw new Error(jsonData?.message || "Failed to upload receipt");
-  }
-
-  if (!jsonData) {
-    throw new Error("Failed to upload receipt");
-  }
-
-  if (jsonData.success === false) {
-    throw new Error(
-      jsonData.message ||
-        "We couldn't analyze the receipt. Please try again or enter details manually.",
-    );
-  }
-
-  return jsonData.data;
-}
+const ANALYZE_ERROR =
+  "We couldn't analyze the receipt. Please try again or enter details manually.";
 
 export default function Upload({
   setData,
@@ -48,9 +21,9 @@ export default function Upload({
   const [error, setError] = useState<string | null>(null);
 
   const mutation = useMutation({
-    mutationFn: uploadReceipt,
-    onSuccess: (data) => {
-      const parsedData = receiptSchema.safeParse({
+    mutationFn: analyzeReceipt,
+    onSuccess: ({ data }) => {
+      const parsed = receiptSchema.safeParse({
         merchant: data.merchant,
         amount: data.amount,
         date: data.date ? new Date(data.date) : new Date(),
@@ -58,27 +31,15 @@ export default function Upload({
         currency: data.currency,
       });
 
-      if (parsedData.error) {
-        return setError(
-          "We couldn't analyze the receipt. Please try again or enter details manually.",
-        );
+      if (!parsed.success) {
+        setError(ANALYZE_ERROR);
+        return;
       }
-      setData({
-        merchant: parsedData?.data.merchant || "",
-        amount: parsedData?.data.amount || 0,
-        date: parsedData?.data.date
-          ? new Date(parsedData.data.date)
-          : new Date(),
-        category: parsedData?.data.category || "",
-        currency: "",
-      });
+
+      setData(parsed.data);
       setStep("form");
     },
-    onError: () => {
-      setError(
-        "We couldn't analyze the receipt. Please try again or enter details manually.",
-      );
-    },
+    onError: () => setError(ANALYZE_ERROR),
   });
 
   const onDrop = (acceptedFiles: File[]) => {
@@ -88,10 +49,7 @@ export default function Upload({
     setError(null);
     setData(null);
 
-    const formData = new FormData();
-    formData.append("receipt", file);
-
-    mutation.mutate(formData);
+    mutation.mutate(file);
   };
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({

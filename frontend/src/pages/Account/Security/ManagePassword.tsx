@@ -27,6 +27,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { AnimatePresence, motion } from "framer-motion";
 import type { SecurityContextState } from "./types";
 import type { Message } from "@/types";
+import { FormMessage } from "@/components/FormMessage";
 
 type UpdatePasswordSchema = z.infer<typeof updatePasswordSchema>;
 
@@ -228,13 +229,7 @@ export function ManagePassword({
                   </label>
                 </div>
               </FieldGroup>
-              {message && (
-                <p
-                  className={`text-sm ${message.success ? "text-green-500" : "text-red-500"}`}
-                >
-                  {message.message}
-                </p>
-              )}
+              <FormMessage message={message} />
               <div className="flex gap-2 items-center justify-end">
                 <Button
                   type="button"

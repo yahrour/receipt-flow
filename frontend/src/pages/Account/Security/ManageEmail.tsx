@@ -2,7 +2,6 @@ import { Controller, useForm } from "react-hook-form";
 import { updateEmailSchema } from "@/schema";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
-import { env } from "@/config/env";
 import { EyeIcon, EyeOffIcon, Mail } from "lucide-react";
 import {
   Field,
@@ -23,29 +22,12 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { authClient } from "@/lib/auth";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AnimatePresence, motion } from "framer-motion";
-import type { ApiResponse, Message } from "@/types";
+import type { Message } from "@/types";
+import { changeEmail } from "@/services/api";
+import { FormMessage } from "@/components/FormMessage";
 import type { SecurityContextState } from "./types";
 
 type UpdateEmailSchema = z.infer<typeof updateEmailSchema>;
-
-async function updateEmail(data: UpdateEmailSchema) {
-  const res = await fetch(env.API_BASE_URL + "/api/users/email", {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(data),
-    credentials: "include",
-  });
-
-  const resJson = (await res.json().catch(() => null)) as ApiResponse | null;
-
-  if (!res.ok) {
-    throw new Error(resJson?.message || "Failed to update email, try again.");
-  }
-
-  if (!resJson?.success) {
-    throw new Error(resJson?.message || "Failed to update email, try again.");
-  }
-}
 
 export function ManageEmail({
   activeSection,
@@ -66,7 +48,7 @@ export function ManageEmail({
   const [message, setMessage] = useState<Message | null>(null);
 
   const mutate = useMutation({
-    mutationFn: updateEmail,
+    mutationFn: changeEmail,
     onSuccess: () => {
       setMessage({
         success: true,
@@ -173,13 +155,7 @@ export function ManageEmail({
                   )}
                 />
               </FieldGroup>
-              {message && (
-                <p
-                  className={`text-sm ${message.success ? "text-green-500" : "text-red-500"}`}
-                >
-                  {message.message}
-                </p>
-              )}
+              <FormMessage message={message} />
               <div className="flex gap-2 items-center justify-end">
                 <Button
                   type="button"

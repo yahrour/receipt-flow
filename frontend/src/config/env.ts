@@ -1,21 +1,19 @@
-// src/lib/env.ts
 type EnvConfig = {
   API_BASE_URL: string;
   APP_URL: string;
 };
 
-function getEnvVar(key: string, defaultValue?: string): string {
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-  const value: string = import.meta.env[key];
-
-  if (!value && !defaultValue) {
+function required(value: string | undefined, key: string): string {
+  if (!value) {
     throw new Error(`Missing required environment variable: ${key}`);
   }
-
-  return value ?? defaultValue!;
+  return value;
 }
 
 export const env: EnvConfig = {
-  API_BASE_URL: getEnvVar("VITE_API_BASE_URL"),
-  APP_URL: getEnvVar("VITE_APP_URL"),
+  API_BASE_URL: required(
+    import.meta.env.VITE_API_BASE_URL,
+    "VITE_API_BASE_URL",
+  ),
+  APP_URL: required(import.meta.env.VITE_APP_URL, "VITE_APP_URL"),
 };
