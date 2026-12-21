@@ -25,6 +25,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import type { Message } from "@/types";
 import { changeEmail } from "@/services/api";
 import { FormMessage } from "@/components/FormMessage";
+import { cn } from "@/lib/utils";
 import type { SecurityContextState } from "./types";
 
 type UpdateEmailSchema = z.infer<typeof updateEmailSchema>;
@@ -74,12 +75,19 @@ export function ManageEmail({
 
   return (
     <div>
-      <div
-        className={`cursor-pointer bg-white hover:bg-white/50 transition group flex items-center gap-4 p-4 ${activeSection === "email" ? "rounded-tl-2xl rounded-tr-2xl" : "rounded-2xl"}`}
-        onClick={() => {
-          setActiveSection(activeSection === "email" ? null : "email");
-          form.reset();
-        }}
+      <button
+        type="button"
+        aria-expanded={activeSection === "email"}
+        aria-controls="manage-email-panel"
+        className={cn(
+          "w-full text-left cursor-pointer bg-white hover:bg-white/50 transition group flex items-center gap-4 p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
+          activeSection === "email"
+            ? "rounded-tl-2xl rounded-tr-2xl"
+            : "rounded-2xl",
+        )}
+        onClick={() =>
+          setActiveSection(activeSection === "email" ? null : "email")
+        }
       >
         <div className="bg-gray-100 p-2 rounded-full">
           <Mail size={18} className="text-gray-400 stroke-2" />
@@ -88,10 +96,11 @@ export function ManageEmail({
           <p className="text-sm font-medium">Email Address</p>
           <p className="text-xs text-gray-500">{session?.data?.user.email}</p>
         </div>
-      </div>
+      </button>
       <AnimatePresence>
         {activeSection === "email" && (
           <motion.div
+            id="manage-email-panel"
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}

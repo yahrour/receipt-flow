@@ -28,6 +28,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import type { SecurityContextState } from "./types";
 import type { Message } from "@/types";
 import { FormMessage } from "@/components/FormMessage";
+import { cn } from "@/lib/utils";
 
 type UpdatePasswordSchema = z.infer<typeof updatePasswordSchema>;
 
@@ -73,7 +74,9 @@ export function ManagePassword({
     if (error) {
       setMessage({
         success: false,
-        message: error.message || "Something went wrong",
+        message:
+          error.message ||
+          "Couldn't update your password. Check your current password and try again.",
       });
     } else {
       form.reset();
@@ -83,11 +86,18 @@ export function ManagePassword({
 
   return (
     <div>
-      <div
-        className={`cursor-pointer bg-white hover:bg-white/50 transition group flex items-center gap-4 p-4 ${activeSection === "password" ? "rounded-tl-2xl rounded-tr-2xl" : "rounded-2xl"}`}
+      <button
+        type="button"
+        aria-expanded={activeSection === "password"}
+        aria-controls="manage-password-panel"
+        className={cn(
+          "w-full text-left cursor-pointer bg-white hover:bg-white/50 transition group flex items-center gap-4 p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
+          activeSection === "password"
+            ? "rounded-tl-2xl rounded-tr-2xl"
+            : "rounded-2xl",
+        )}
         onClick={() => {
           setActiveSection(activeSection === "password" ? null : "password");
-          form.reset();
           setMessage(null);
         }}
       >
@@ -98,10 +108,11 @@ export function ManagePassword({
           <p className="text-sm font-medium">Password</p>
           <p className="text-xs text-gray-500">{lastUpdated || "Never"}</p>
         </div>
-      </div>
+      </button>
       <AnimatePresence>
         {activeSection === "password" && (
           <motion.div
+            id="manage-password-panel"
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}

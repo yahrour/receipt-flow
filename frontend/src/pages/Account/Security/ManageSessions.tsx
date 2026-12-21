@@ -1,21 +1,72 @@
 import { Clock, MonitorSmartphone } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
-import { authClient } from "@/lib/auth";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { useNavigate } from "react-router";
+import { toast } from "react-toastify";
 import { UAParser } from "ua-parser-js";
+import { authClient } from "@/lib/auth";
 import { timeAgo } from "@/utils/time";
 import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { queryClient } from "@/main";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AnimatePresence, motion } from "framer-motion";
+import { cn } from "@/lib/utils";
 import type { SecurityContextState } from "./types";
+
+type DeviceSession = {
+  id: string;
+  token: string;
+  userAgent?: string | null;
+  createdAt: Date;
+};
+
+type PendingRevoke = {
+  token: string;
+  isCurrent: boolean;
+  label: string;
+};
 
 export function ManageSessions({
   activeSection,
   setActiveSection,
 }: SecurityContextState) {
+  const navigate = useNavigate();
   const { data: sessions, isLoading } = useQuery({
     queryKey: ["device-sessions"],
     queryFn: () => authClient.listSessions(),
+  });
+  const { data: currentSession } = useQuery({
+    queryKey: ["session"],
+    queryFn: () => authClient.getSession(),
+  });
+  const currentToken = currentSession?.data?.session?.token;
+
+  const [pending, setPending] = useState<PendingRevoke | null>(null);
+
+  const revoke = useMutation({
+    mutationFn: (token: string) => authClient.revokeSession({ token }),
+    onSuccess: async (_data, token) => {
+      if (token === currentToken) {
+        // Clear the cached session first, so route guards don't bounce on it.
+        queryClient.setQueryData(["session"], null);
+        toast.success("Signed out");
+        void navigate("/signIn", { replace: true });
+        return;
+      }
+      toast.success("Signed out of that device");
+      await queryClient.refetchQueries({ queryKey: ["device-sessions"] });
+    },
+    onError: () => toast.error("Couldn't sign out of that device"),
   });
 
   if (isLoading) {
@@ -24,8 +75,16 @@ export function ManageSessions({
 
   return (
     <div>
-      <div
-        className={`cursor-pointer bg-white hover:bg-white/50 transition group flex items-center gap-4 p-4 ${activeSection === "session" ? "rounded-tl-2xl rounded-tr-2xl" : "rounded-2xl"}`}
+      <button
+        type="button"
+        aria-expanded={activeSection === "session"}
+        aria-controls="manage-sessions-panel"
+        className={cn(
+          "w-full text-left cursor-pointer bg-white hover:bg-white/50 transition group flex items-center gap-4 p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
+          activeSection === "session"
+            ? "rounded-tl-2xl rounded-tr-2xl"
+            : "rounded-2xl",
+        )}
         onClick={() =>
           setActiveSection(activeSection === "session" ? null : "session")
         }
@@ -39,10 +98,11 @@ export function ManageSessions({
             {sessions?.data?.length || 0} devices
           </p>
         </div>
-      </div>
+      </button>
       <AnimatePresence>
         {activeSection === "session" && (
           <motion.div
+            id="manage-sessions-panel"
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
@@ -50,28 +110,76 @@ export function ManageSessions({
             style={{ overflow: "hidden" }}
           >
             <div className="w-full border-t bg-white rounded-bl-2xl rounded-br-2xl">
-              {sessions?.data?.map((session) => (
-                <SessionItem key={session.id} session={session} />
-              ))}
+              {sessions?.data?.length ? (
+                sessions.data.map((session) => (
+                  <SessionItem
+                    key={session.id}
+                    session={session}
+                    isCurrent={session.token === currentToken}
+                    isRevoking={
+                      revoke.isPending && revoke.variables === session.token
+                    }
+                    onRequestRevoke={setPending}
+                  />
+                ))
+              ) : (
+                <p className="p-4 text-sm text-gray-500">No active sessions.</p>
+              )}
             </div>
           </motion.div>
         )}
       </AnimatePresence>
+
+      <AlertDialog
+        open={pending !== null}
+        onOpenChange={(open) => {
+          if (!open) setPending(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {pending?.isCurrent
+                ? "Sign out of this device?"
+                : "Sign out this device?"}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {pending?.isCurrent
+                ? "You'll be signed out of this device and returned to the sign-in page."
+                : `${pending?.label ?? "This device"} will need to sign in again.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep it signed in</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => {
+                if (pending) revoke.mutate(pending.token);
+                setPending(null);
+              }}
+            >
+              Sign out
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function SessionItem({ session }: { session: any }) {
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
-  const { browser, device } = UAParser(session.userAgent as string);
-
-  const handleSessionRevoke = async (sessionToken: string) => {
-    await authClient.revokeSession({
-      token: sessionToken,
-    });
-    await queryClient.refetchQueries({ queryKey: ["device-sessions"] });
-  };
+function SessionItem({
+  session,
+  isCurrent,
+  isRevoking,
+  onRequestRevoke,
+}: {
+  session: DeviceSession;
+  isCurrent: boolean;
+  isRevoking: boolean;
+  onRequestRevoke: (pending: PendingRevoke) => void;
+}) {
+  const { browser, device } = UAParser(session.userAgent ?? "");
+  const label = `${browser.name ?? "Unknown browser"} on ${device.type || "Unknown device"}`;
 
   return (
     <div className="flex items-center justify-between p-4">
@@ -79,24 +187,32 @@ function SessionItem({ session }: { session: any }) {
         <MonitorSmartphone size={18} className="text-gray-400 stroke-2" />
         <div className="space-y-1">
           <p className="text-sm font-medium">
-            {browser.name} on {device.type || "Unknown device"}
+            {label}
+            {isCurrent && (
+              <span className="ml-2 rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-normal text-gray-500">
+                This device
+              </span>
+            )}
           </p>
           <p className="text-xs text-gray-500 flex items-center gap-1">
             <Clock size={12} />
-            {
-              // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
-              timeAgo(session.createdAt as string)
-            }
+            {timeAgo(session.createdAt)}
           </p>
         </div>
       </div>
       <Button
         variant="ghost"
-        className="p-0 text-xs text-red-500 hover:bg-transparent hover:text-red-600 cursor-pointer"
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
-        onClick={() => void handleSessionRevoke(session.token as string)}
+        className="h-10 px-4 text-xs text-red-500 hover:bg-transparent hover:text-red-600"
+        disabled={isRevoking}
+        onClick={() =>
+          onRequestRevoke({
+            token: session.token,
+            isCurrent,
+            label,
+          })
+        }
       >
-        Sign out
+        {isRevoking ? "Signing out..." : "Sign out"}
       </Button>
     </div>
   );
