@@ -1,5 +1,6 @@
-export const config = {
+export const appConfig = {
   allowedFileTypes: ["image/jpeg", "image/png", "image/webp"],
-  maxFileSize: 1024 * 1024 * 5, // 5mb
+  maxFileSize: 5 * 1024 * 1024, // 5 MB
   paginationLimit: 10,
+  uploadDir: "/tmp/uploads/",
 };

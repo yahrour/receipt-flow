@@ -1,9 +1,7 @@
 import express from "express";
 import type { NextFunction, Request, Response } from "express";
-import { upload } from "../lib/index.js";
-import createError from "http-errors";
-import z from "zod";
 import { promisify } from "util";
+import { upload } from "../lib/index.js";
 import {
   analyzeReceiptController,
   deleteReceiptController,
@@ -12,6 +10,7 @@ import {
   updateReceiptController,
 } from "../controllers/receipts.controller.js";
 import { authMiddleware } from "../middlewares/auth.middleware.js";
+import { toHttpError } from "../utils/index.js";
 
 export const receiptsRouter = express.Router();
 
@@ -25,12 +24,8 @@ const uploadMiddleware = async (
   try {
     await uploadReceipt(req, res);
     next();
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  } catch (e: any) {
-    if (e instanceof z.ZodError) {
-      next(createError(422, "Failed to extract to receipt data"));
-    }
-    next(e.status ? e : createError(500, "Failed to process receipt"));
+  } catch (e) {
+    next(toHttpError(500, e, "Failed to process receipt"));
   }
 };
 

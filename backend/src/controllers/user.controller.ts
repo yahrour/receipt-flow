@@ -1,9 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
-import { ok } from "../utils/index.js";
-import z from "zod";
 import { updateEmailSchema } from "../schema/index.js";
 import { updateEmailService } from "../services/user.service.js";
-import createError from "http-errors";
+import { ok, toHttpError } from "../utils/index.js";
 
 export async function changeEmailController(
   req: Request,
@@ -17,12 +15,8 @@ export async function changeEmailController(
       currentPassword: data.currentPassword,
       headers: req.headers,
     });
-    return ok(res, null, "Email updated successfully", 200);
+    return ok(res, null, "Email updated successfully");
   } catch (e) {
-    if (e instanceof z.ZodError) {
-      return next(createError(400, "Invalid field(s)"));
-    }
-    const isHttpError = createError.isHttpError(e);
-    return next(isHttpError ? e : createError(500, "Failed to update email"));
+    return next(toHttpError(500, e, "Failed to update email"));
   }
 }

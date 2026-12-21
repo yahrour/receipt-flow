@@ -17,4 +17,4 @@ COPY --from=build /app/dist ./dist
 USER node
 EXPOSE 3000
 
-CMD ["node", "/app/dist/app.js"]
+CMD ["node", "/app/dist/server.js"]

@@ -1,10 +1,11 @@
 import z from "zod";
 import { userPreferencesSchema } from "../schema/index.js";
-import createError from "http-errors";
 import { prisma } from "../lib/prisma.js";
+import { toHttpError } from "../utils/index.js";
 
 type UserPreferencesSchema = z.infer<typeof userPreferencesSchema>;
-export async function UpdatePreferencesService(
+
+export async function updatePreferences(
   userId: string,
   body: UserPreferencesSchema,
 ) {
@@ -19,22 +20,17 @@ export async function UpdatePreferencesService(
 
     return null;
   } catch (e) {
-    if (createError.isHttpError(e)) throw e;
-    if (e instanceof z.ZodError) {
-      throw createError(422, "Failed to update");
-    }
-    throw createError(500, "Failed to update");
+    throw toHttpError(500, e, "Failed to update preferences");
   }
 }
 
-export async function GetPreferencesService(userId: string) {
+export async function getPreferences(userId: string) {
   try {
     return await prisma.userPreferences.findUnique({
       where: { userId },
       omit: { userId: true },
     });
   } catch (e) {
-    if (createError.isHttpError(e)) throw e;
-    throw createError(500, "Failed to fetch");
+    throw toHttpError(500, e, "Failed to fetch preferences");
   }
 }
