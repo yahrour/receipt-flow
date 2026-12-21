@@ -1,19 +1,23 @@
 import {
   ChevronRight,
   LogIn,
+  LogOut,
   UserCircle,
   UserPlus,
   type LucideIcon,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { authClient } from "@/lib/auth";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router";
 import { ACCOUNT_TABS } from "@/constants";
+import { queryClient } from "@/main";
+import { cn } from "@/lib/utils";
 import type { UserSession } from "@/types";
 
 export function Account() {
-  const { data } = useQuery({
+  const { data, isLoading } = useQuery({
     queryKey: ["session"],
     queryFn: () => authClient.getSession(),
   });
@@ -23,7 +27,7 @@ export function Account() {
     <div className="space-y-8 mx-auto">
       <h1 className="text-3xl font-medium">Account</h1>
       <div className="space-y-4">
-        <Header session={session} />
+        <Header session={session} isLoading={isLoading} />
         {session && (
           <div className="space-y-2">
             {ACCOUNT_TABS.map((tab) => (
@@ -37,13 +41,23 @@ export function Account() {
             ))}
           </div>
         )}
-        <SignMethods session={session} />
+        <SignMethods session={session} isLoading={isLoading} />
       </div>
     </div>
   );
 }
 
-function Header({ session }: { session: UserSession | null | undefined }) {
+function Header({
+  session,
+  isLoading,
+}: {
+  session: UserSession | null | undefined;
+  isLoading: boolean;
+}) {
+  if (isLoading) {
+    return <Skeleton className="h-22 rounded-2xl" />;
+  }
+
   if (!session) {
     return (
       <div className="bg-white flex items-center gap-4 p-4 rounded-2xl">
@@ -57,6 +71,7 @@ function Header({ session }: { session: UserSession | null | undefined }) {
       </div>
     );
   }
+
   return (
     <div className="bg-white flex items-center gap-4 p-4 rounded-2xl">
       {session.image ? (
@@ -78,34 +93,44 @@ function Header({ session }: { session: UserSession | null | undefined }) {
   );
 }
 
-function SignMethods({ session }: { session: UserSession | null | undefined }) {
+function SignMethods({
+  session,
+  isLoading,
+}: {
+  session: UserSession | null | undefined;
+  isLoading: boolean;
+}) {
   const navigate = useNavigate();
   const handleSignOut = async () => {
-    await authClient.signOut({
-      fetchOptions: {
-        onSuccess: () => {
-          void navigate("/signIn");
-        },
-      },
-    });
+    await authClient.signOut();
+    // Clear the cached session so the sign-in page doesn't bounce on stale data.
+    queryClient.setQueryData(["session"], null);
+    void navigate("/signIn", { replace: true });
   };
+
+  if (isLoading) {
+    return <Skeleton className="h-15 rounded-4xl" />;
+  }
+
   if (!session) {
     return (
       <div className="w-full flex justify-between items-center gap-4">
-        <Link to={"/signIn"} className="flex-1">
-          <Button className="py-5 cursor-pointer w-full">
-            <LogIn />
-            Sign In
-          </Button>
+        <Link
+          to="/signIn"
+          className={cn(buttonVariants({ variant: "default" }), "flex-1 py-5")}
+        >
+          <LogIn />
+          Sign In
         </Link>
-        <Link to={"/signUp"} className="flex-1">
-          <Button
-            className="bg-white border shadow-none py-5 cursor-pointer w-full"
-            variant="outline"
-          >
-            <UserPlus />
-            Sign Up
-          </Button>
+        <Link
+          to="/signUp"
+          className={cn(
+            buttonVariants({ variant: "outline" }),
+            "flex-1 py-5 bg-white shadow-none",
+          )}
+        >
+          <UserPlus />
+          Sign Up
         </Link>
       </div>
     );
@@ -118,7 +143,7 @@ function SignMethods({ session }: { session: UserSession | null | undefined }) {
         variant="destructive"
         onClick={() => void handleSignOut()}
       >
-        <LogIn />
+        <LogOut />
         Sign Out
       </Button>
     </div>
@@ -149,7 +174,7 @@ function Tab({
         <p className="text-xs text-gray-500">{description}</p>
       </div>
       <ChevronRight
-        className="text-gray-400 ml-auto group-hover:translate-x-1 transition-all"
+        className="text-gray-400 ml-auto group-hover:translate-x-1 transition-transform"
         size={18}
       />
     </Link>

@@ -1,6 +1,6 @@
 import { authClient } from "@/lib/auth";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { Spinner } from "@/components/ui/spinner";
 import { ManageEmail } from "./ManageEmail";
@@ -17,14 +17,21 @@ export function Security() {
   const navigate = useNavigate();
   const [activeSection, setActiveSection] = useState<SecuritySection>(null);
 
-  if (sessionLoading)
+  const user = session?.data?.user;
+
+  useEffect(() => {
+    if (!sessionLoading && !user) {
+      void navigate("/signIn", { replace: true });
+    }
+  }, [sessionLoading, user, navigate]);
+
+  if (sessionLoading || !user) {
     return (
       <div className="absolute left-[50%] top-[50%] translate-x-[-50%] translate-y-[-50%]">
         <Spinner className="size-7" />
       </div>
     );
-
-  if (!session?.data?.user) void navigate("/signIn", { replace: true });
+  }
 
   return (
     <div className="space-y-8 max-w-xl mx-auto">
