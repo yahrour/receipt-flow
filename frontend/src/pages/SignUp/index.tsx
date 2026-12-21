@@ -14,7 +14,7 @@ import { Separator } from "@/components/ui/separator";
 import { Link, useNavigate } from "react-router";
 import { GoogleAuthButton } from "@/components/GoogleAuthButton";
 import { authClient } from "@/lib/auth";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { env } from "@/config/env";
 import { useQuery } from "@tanstack/react-query";
 import { EyeIcon, EyeOffIcon } from "lucide-react";
@@ -89,6 +89,12 @@ export function SignUp() {
     }
   };
 
+  useEffect(() => {
+    if (session?.data?.user) {
+      void navigate("/account", { replace: true });
+    }
+  }, [session, navigate]);
+
   if (isLoading) {
     return (
       <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
@@ -96,7 +102,6 @@ export function SignUp() {
       </div>
     );
   }
-  if (session?.data?.user) void navigate("/account", { replace: true });
 
   return (
     <div className="min-h-162.5 flex flex-col gap-8 w-full max-w-sm">

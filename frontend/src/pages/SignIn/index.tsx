@@ -70,8 +70,6 @@ export function SignIn() {
     );
   }
 
-  if (session?.data?.user) void navigate("/account", { replace: true });
-
   return (
     <div className="min-h-162.5 flex flex-col gap-8 w-full max-w-sm">
       <h1 className="text-2xl">Sign In to ReceiptFlow</h1>

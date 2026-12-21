@@ -11,7 +11,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Link, useNavigate } from "react-router";
 import { authClient } from "@/lib/auth";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { EyeIcon, EyeOffIcon } from "lucide-react";
 import {
   InputGroup,
@@ -41,6 +41,12 @@ export default function ResetPassword() {
   const [message, setMessage] = useState<Message | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+
+  useEffect(() => {
+    if (session?.data?.user) {
+      void navigate("/account", { replace: true });
+    }
+  }, [session, navigate]);
 
   if (!token) {
     return <div>Token not found</div>;
@@ -94,7 +100,6 @@ export default function ResetPassword() {
       </div>
     );
   }
-  if (session?.data?.user) void navigate("/account", { replace: true });
 
   return (
     <div className="flex flex-col gap-8 w-full max-w-sm">
