@@ -161,7 +161,7 @@ describe("receipt service", () => {
       ).rejects.toMatchObject({ status: 502 });
     });
 
-    it("throws a 422 error when the model returns invalid receipt data", async () => {
+    it("throws a 502 error when the model returns invalid receipt data", async () => {
       mockReadFile.mockResolvedValue(Buffer.from("image-bytes"));
       mockToBuffer.mockResolvedValue(Buffer.from("optimized"));
       mockGenerateContent.mockResolvedValue({
@@ -170,7 +170,7 @@ describe("receipt service", () => {
 
       await expect(
         analyzeReceiptService("/tmp/receipt.jpg", "image/jpeg"),
-      ).rejects.toMatchObject({ status: 422 });
+      ).rejects.toMatchObject({ status: 502 });
     });
 
     it("retries the model call after a transient failure", async () => {

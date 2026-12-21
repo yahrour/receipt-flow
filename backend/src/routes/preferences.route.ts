@@ -1,11 +1,11 @@
 import { Router } from "express";
 import { authMiddleware } from "../middlewares/auth.middleware.js";
 import {
-  GetPreferencesController,
-  UpdatePreferencesController,
+  getPreferencesController,
+  updatePreferencesController,
 } from "../controllers/preferences.controller.js";
 
 export const preferencesRouter = Router();
 
-preferencesRouter.patch("/", authMiddleware, UpdatePreferencesController);
-preferencesRouter.get("/", authMiddleware, GetPreferencesController);
+preferencesRouter.patch("/", authMiddleware, updatePreferencesController);
+preferencesRouter.get("/", authMiddleware, getPreferencesController);

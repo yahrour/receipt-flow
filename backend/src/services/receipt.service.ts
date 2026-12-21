@@ -1,13 +1,13 @@
 import { receiptSchema, updateReceiptSchema } from "../schema/index.js";
 import createError from "http-errors";
-import type { ReceiptType } from "../controllers/receipts.controller.js";
-import { isValidId } from "../utils/index.js";
+import type { ReceiptType } from "../schema/index.js";
+import { isValidId, toHttpError } from "../utils/index.js";
 import { GoogleGenAI } from "@google/genai";
 import z from "zod";
 import { env } from "../config/env.js";
 import sharp from "sharp";
 import fs from "fs/promises";
-import { config } from "../config/config.js";
+import { appConfig } from "../config/config.js";
 import { prisma } from "../lib/prisma.js";
 import { Category } from "../generated/prisma/enums.js";
 import { Prisma } from "../generated/prisma/client.js";
@@ -122,7 +122,7 @@ export async function analyzeReceiptService(
 
   const validated = receiptSchema.safeParse(parsed);
   if (!validated.success) {
-    throw createError(422, "AI returned invalid receipt data");
+    throw createError(502, "AI returned invalid receipt data");
   }
 
   return validated.data;
@@ -146,10 +146,7 @@ export async function saveReceiptService(body: ReceiptType, userId: string) {
 
     return toReceiptDTO(created);
   } catch (e) {
-    if (e instanceof z.ZodError) {
-      throw createError(400, "Invalid receipt");
-    }
-    throw createError(500, "Failed to save receipt");
+    throw toHttpError(500, e, "Failed to save receipt");
   }
 }
 
@@ -197,10 +194,10 @@ export async function getReceiptsService(
       where,
       select: receiptSelect,
       orderBy: { id: "desc" },
-      take: config.paginationLimit + 1,
+      take: appConfig.paginationLimit + 1,
     });
 
-    const hasNextPage = receipts.length === config.paginationLimit + 1;
+    const hasNextPage = receipts.length === appConfig.paginationLimit + 1;
     if (hasNextPage) receipts.pop();
 
     const lastItem = receipts[receipts.length - 1];
@@ -214,8 +211,8 @@ export async function getReceiptsService(
       nextCursor: newNextCursor,
       hasNextPage,
     };
-  } catch {
-    throw createError(500, "Failed to fetch receipts");
+  } catch (e) {
+    throw toHttpError(500, e, "Failed to fetch receipts");
   }
 }
 
@@ -257,7 +254,7 @@ export async function updateReceiptService(
       });
 
       if (count === 0) {
-        throw createError(404, "Receipt not found or unauthorized");
+        throw toHttpError(404, null, "Receipt does not exist");
       }
 
       const updated = await tx.receipt.findUnique({
@@ -268,8 +265,7 @@ export async function updateReceiptService(
       return updated ? toReceiptDTO(updated) : null;
     });
   } catch (e) {
-    if (createError.isHttpError(e)) throw e;
-    throw createError(500, "Failed to update receipt");
+    throw toHttpError(500, e, "Failed to update receipt");
   }
 }
 
@@ -279,7 +275,7 @@ export async function deleteReceiptService(
 ) {
   const receiptId = Number(id);
   if (!isValidId(id) || receiptId < 0) {
-    throw createError(400, "Invalid receipt id");
+    throw toHttpError(400, null, "Invalid receipt id");
   }
 
   try {
@@ -293,13 +289,12 @@ export async function deleteReceiptService(
 
     return result;
   } catch (e) {
-    if (createError.isHttpError(e)) throw e;
     if (
       e instanceof Prisma.PrismaClientKnownRequestError &&
       e.code === "P2025"
     ) {
-      throw createError(404, "Receipt not found or unauthorized");
+      throw toHttpError(404, e, "Receipt does not exist");
     }
-    throw createError(500, "Failed to delete receipt");
+    throw toHttpError(500, e, "Failed to delete receipt");
   }
 }

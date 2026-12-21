@@ -31,9 +31,12 @@ export default defineConfig(
     },
     rules: {
       "prettier/prettier": "error",
-      "@typescript-eslint/no-unused-vars": "error",
       "no-console": "off",
       "prefer-arrow-callback": "error",
+      "@typescript-eslint/no-unused-vars": [
+        "error",
+        { argsIgnorePattern: "^_", varsIgnorePattern: "^_" },
+      ],
     },
   },
   prettierConfig,

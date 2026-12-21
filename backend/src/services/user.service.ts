@@ -3,6 +3,7 @@ import { auth } from "../lib/index.js";
 import createError from "http-errors";
 import type { IncomingHttpHeaders } from "node:http";
 import { env } from "../config/env.js";
+import { toHttpError } from "../utils/index.js";
 
 export async function updateEmailService({
   newEmail,
@@ -30,7 +31,7 @@ export async function updateEmailService({
       },
       headers: fromNodeHeaders(headers),
     });
-  } catch {
-    throw createError(500, "Failed to update email");
+  } catch (e) {
+    throw toHttpError(500, e, "Failed to update email");
   }
 }

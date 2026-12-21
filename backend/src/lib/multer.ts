@@ -1,34 +1,32 @@
 import type { Request } from "express";
 import multer from "multer";
-import { config } from "../config/config.js";
 import createError from "http-errors";
 import fs from "fs";
+import { appConfig } from "../config/config.js";
 
 const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    const tmpDir = "/tmp/uploads/";
-    fs.mkdirSync(tmpDir, { recursive: true }); // Create tmp folder if not exists
-    cb(null, tmpDir);
+  destination: (_req, _file, cb) => {
+    fs.mkdirSync(appConfig.uploadDir, { recursive: true });
+    cb(null, appConfig.uploadDir);
   },
-  filename: (req, file, cb) => {
-    const uniqueName = `${Date.now()}-${file.originalname}`;
-    cb(null, uniqueName);
+  filename: (_req, file, cb) => {
+    cb(null, `${Date.now()}-${file.originalname}`);
   },
 });
 
 const fileFilter = (
-  req: Request,
+  _req: Request,
   file: Express.Multer.File,
   cb: multer.FileFilterCallback,
 ) => {
-  if (config.allowedFileTypes.includes(file.mimetype)) {
+  if (appConfig.allowedFileTypes.includes(file.mimetype)) {
     return cb(null, true);
   }
-  cb(createError(400, "Invalid file type. Only Images are allowed."));
+  cb(createError(400, "Invalid file type. Only images are allowed."));
 };
 
 export const upload = multer({
   storage,
   fileFilter,
-  limits: { files: 1, fileSize: config.maxFileSize },
+  limits: { files: 1, fileSize: appConfig.maxFileSize },
 });

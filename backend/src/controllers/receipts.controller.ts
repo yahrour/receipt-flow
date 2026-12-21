@@ -1,8 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import fs from "fs/promises";
-import createError from "http-errors";
-import z from "zod";
-import { receiptSchema } from "../schema/index.js";
+import type { ReceiptType } from "../schema/index.js";
 import {
   analyzeReceiptService,
   deleteReceiptService,
@@ -10,9 +8,7 @@ import {
   saveReceiptService,
   updateReceiptService,
 } from "../services/receipt.service.js";
-import { ok } from "../utils/index.js";
-
-export type ReceiptType = z.infer<typeof receiptSchema>;
+import { ok, toHttpError } from "../utils/index.js";
 
 export async function analyzeReceiptController(
   req: Request,
@@ -24,15 +20,9 @@ export async function analyzeReceiptController(
       req.file?.path,
       req.file?.mimetype,
     );
-    return ok(res, data, "Data extracted successfully", 200);
+    return ok(res, data, "Data extracted successfully");
   } catch (e) {
-    if (e instanceof z.ZodError) {
-      return next(createError(422, "Failed to extract receipt data"));
-    }
-    const isHttpError = createError.isHttpError(e);
-    return next(
-      isHttpError ? e : createError(500, "Failed to process receipt"),
-    );
+    return next(toHttpError(500, e, "Failed to process receipt"));
   } finally {
     if (req.file?.path) {
       await fs
@@ -61,9 +51,9 @@ export async function getReceiptsController(
       category,
       date,
     );
-    return ok(res, result, "Receipts fetched successfully", 200);
+    return ok(res, result, "Receipts fetched successfully");
   } catch (e) {
-    next(e);
+    return next(e);
   }
 }
 
@@ -76,7 +66,7 @@ export async function saveReceiptController(
     const result = await saveReceiptService(req.body, req.user.id);
     return ok(res, result, "Receipt saved successfully", 201);
   } catch (e) {
-    next(e);
+    return next(e);
   }
 }
 
@@ -91,9 +81,9 @@ export async function updateReceiptController(
       req.body,
       req.user.id,
     );
-    return ok(res, result, "Receipt updated successfully", 200);
+    return ok(res, result, "Receipt updated successfully");
   } catch (e) {
-    next(e);
+    return next(e);
   }
 }
 
@@ -104,8 +94,8 @@ export async function deleteReceiptController(
 ) {
   try {
     await deleteReceiptService(req.params.id, req.user.id);
-    return ok(res, null, "Receipt deleted successfully", 200);
+    return ok(res, null, "Receipt deleted successfully");
   } catch (e) {
-    next(e);
+    return next(e);
   }
 }

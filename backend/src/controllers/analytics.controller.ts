@@ -4,33 +4,20 @@ import {
   getYearlySpending,
   getMonthlySummary,
 } from "../services/analytics.service.js";
+import { monthlyQuerySchema, yearlyQuerySchema } from "../schema/index.js";
 import { ok } from "../utils/index.js";
-import createError from "http-errors";
 
 export async function monthlySummaryController(
   req: Request,
   res: Response,
   next: NextFunction,
 ) {
-  const userId = req.user.id;
-  const month = req.query.month
-    ? Number(req.query.month)
-    : new Date().getMonth() + 1;
-  const year = req.query.year
-    ? Number(req.query.year)
-    : new Date().getFullYear();
-
   try {
-    if (isNaN(month) || month < 1 || month > 12) {
-      throw createError(400, "Invalid month. Must be 1-12");
-    }
-    if (isNaN(year) || year < 2000) {
-      throw createError(400, "Invalid year");
-    }
-    const result = await getMonthlySummary(userId, month, year);
-    return ok(res, result, "Analytics summary fetched successfully", 200);
+    const { month, year } = monthlyQuerySchema.parse(req.query);
+    const result = await getMonthlySummary(req.user.id, month, year);
+    return ok(res, result, "Analytics summary fetched successfully");
   } catch (e) {
-    next(e);
+    return next(e);
   }
 }
 
@@ -39,19 +26,12 @@ export async function yearlySpendingController(
   res: Response,
   next: NextFunction,
 ) {
-  const userId = req.user.id;
-  const year = req.query.year
-    ? Number(req.query.year)
-    : new Date().getFullYear();
-
   try {
-    if (isNaN(year) || year < 2000) {
-      throw createError(400, "Invalid year");
-    }
-    const result = await getYearlySpending(userId, year);
-    return ok(res, result, "Analytics summary fetched successfully", 200);
+    const { year } = yearlyQuerySchema.parse(req.query);
+    const result = await getYearlySpending(req.user.id, year);
+    return ok(res, result, "Yearly spending fetched successfully");
   } catch (e) {
-    next(e);
+    return next(e);
   }
 }
 
@@ -60,24 +40,11 @@ export async function categoriesSpendingController(
   res: Response,
   next: NextFunction,
 ) {
-  const userId = req.user.id;
-  const month = req.query.month
-    ? Number(req.query.month)
-    : new Date().getMonth() + 1;
-  const year = req.query.year
-    ? Number(req.query.year)
-    : new Date().getFullYear();
-
   try {
-    if (isNaN(month) || month < 1 || month > 12) {
-      throw createError(400, "Invalid month. Must be 1-12");
-    }
-    if (isNaN(year) || year < 2000) {
-      throw createError(400, "Invalid year");
-    }
-    const result = await getCategoriesSpending(userId, month, year);
-    return ok(res, result, "Analytics summary fetched successfully", 200);
+    const { month, year } = monthlyQuerySchema.parse(req.query);
+    const result = await getCategoriesSpending(req.user.id, month, year);
+    return ok(res, result, "Category spending fetched successfully");
   } catch (e) {
-    next(e);
+    return next(e);
   }
 }
