@@ -1,8 +1,9 @@
-import LoadingDots from "@/components/LoadingDots";
+import { Calculator, Receipt } from "lucide-react";
 import { DEFAULT_CURRENCY } from "@/constants";
 import { fetchAnalyticsSummary, fetchUserPreferences } from "@/services/api";
 import { useQuery } from "@tanstack/react-query";
-import { Calculator, Receipt } from "lucide-react";
+import { StatCard } from "@/components/StatCard";
+import { formatMoney } from "@/lib/format";
 
 export function Summary() {
   const { data: analytics, isLoading: isLoadingAnalytics } = useQuery({
@@ -15,39 +16,27 @@ export function Summary() {
     queryFn: fetchUserPreferences,
   });
 
+  const currency = preferences?.data.currency ?? DEFAULT_CURRENCY;
+  const loading = isLoadingAnalytics || isLoadingPreferences;
+
   return (
-    <div>
-      <div className="bg-white flex justify-between items-center py-4 px-8 rounded-lg">
-        <div className="flex-1 flex gap-2 flex-col justify-center items-center border-r">
-          <div className="bg-green-100 p-2 rounded-md">
-            <Receipt className="text-green-500 size-5" />
-          </div>
-          {isLoadingAnalytics ? (
-            <LoadingDots />
-          ) : (
-            <span className="font-bold">{analytics?.data.total_receipts}</span>
-          )}
-          <span className="text-gray-500 text-xs font-medium uppercase">
-            Receipts
-          </span>
-        </div>
-        <div className="flex-1 flex gap-2 flex-col justify-center items-center">
-          <div className="bg-purple-100 p-2 rounded-md">
-            <Calculator className="text-purple-500 size-5" />
-          </div>
-          {isLoadingAnalytics || isLoadingPreferences ? (
-            <LoadingDots />
-          ) : (
-            <span className="font-bold">
-              {preferences?.data.currency || DEFAULT_CURRENCY}{" "}
-              {analytics?.data.average}
-            </span>
-          )}
-          <span className="text-gray-500 text-xs font-medium uppercase">
-            Avg / Receipt
-          </span>
-        </div>
-      </div>
+    <div className="flex flex-wrap gap-4 max-sm:flex-col">
+      <StatCard
+        icon={Receipt}
+        label="Receipts"
+        value={
+          loading || !analytics ? undefined : analytics.data.total_receipts
+        }
+      />
+      <StatCard
+        icon={Calculator}
+        label="Avg / receipt"
+        value={
+          loading || !analytics
+            ? undefined
+            : formatMoney(analytics.data.average, currency)
+        }
+      />
     </div>
   );
 }
