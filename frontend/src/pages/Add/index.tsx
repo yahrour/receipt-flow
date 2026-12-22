@@ -52,7 +52,7 @@ export function Add() {
   };
 
   return (
-    <div className="space-y-8 max-w-xl mx-auto">
+    <div className="space-y-8 mx-auto">
       <div className="flex items-center gap-2">
         {step === "form" && (
           <button
