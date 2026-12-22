@@ -2,6 +2,7 @@
 
 import { format } from "date-fns";
 import { Calendar as CalendarIcon } from "lucide-react";
+import type { UseFormReturn } from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
@@ -11,20 +12,21 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { useEffect, useState } from "react";
+import type { ReceiptFormValues, ReceiptSchema } from "./types";
 
 export function DatePicker({
   defaultValue,
   form,
 }: {
   defaultValue?: Date;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  form?: any;
+  form?: UseFormReturn<ReceiptFormValues, unknown, ReceiptSchema>;
 }) {
   const [date, setDate] = useState<Date | undefined>(defaultValue);
 
   useEffect(() => {
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
-    form?.setValue("date", date);
+    if (date) {
+      form?.setValue("date", date, { shouldDirty: true });
+    }
   }, [date, form]);
 
   return (

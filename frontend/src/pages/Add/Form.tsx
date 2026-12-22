@@ -1,7 +1,7 @@
 import { receiptSchema } from "@/schema";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CircleAlert } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -21,9 +21,18 @@ type Props = {
   amount?: number;
   date?: Date;
   category?: ReceiptCategory;
+  extracted?: boolean;
+  onDirtyChange?: (dirty: boolean) => void;
 };
 
-export default function Form({ merchant, amount, date, category }: Props) {
+export default function Form({
+  merchant,
+  amount,
+  date,
+  category,
+  extracted = false,
+  onDirtyChange,
+}: Props) {
   const { data: preferences } = useQuery({
     queryKey: ["preferences"],
     queryFn: fetchUserPreferences,
@@ -44,6 +53,11 @@ export default function Form({ merchant, amount, date, category }: Props) {
   const [message, setMessage] = useState<Message | null>(null);
 
   const navigate = useNavigate();
+
+  const { isDirty } = form.formState;
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
 
   const mutation = useMutation({
     mutationFn: saveReceipt,
@@ -77,23 +91,25 @@ export default function Form({ merchant, amount, date, category }: Props) {
       onSubmit={form.handleSubmit(onSubmit)}
       className="w-full flex flex-col gap-4"
     >
-      <div
-        role="note"
-        className="flex items-center gap-2 rounded-xl border border-destructive/20 bg-destructive/10 px-3 py-2"
-      >
-        <CircleAlert
-          size={18}
-          aria-hidden="true"
-          className="mt-0.5 shrink-0 text-destructive"
-        />
+      {extracted && (
+        <div
+          role="note"
+          className="flex items-center gap-2 rounded-xl border border-orange-100/50 bg-orange-100/50 px-3 py-2"
+        >
+          <CircleAlert
+            size={18}
+            aria-hidden="true"
+            className="mt-0.5 shrink-0 text-orange-300"
+          />
 
-        <div className="space-y-0.5">
-          <p className="text-sm">Review before saving</p>
-          <p className="text-sm text-muted-foreground">
-            Review the extracted details and edit if needed.
-          </p>
+          <div className="space-y-0.5">
+            <p className="text-sm">Review before saving</p>
+            <p className="text-sm text-muted-foreground">
+              Review the extracted details and edit if needed.
+            </p>
+          </div>
         </div>
-      </div>
+      )}
       <ReceiptFields form={form} currency={currency} />
       <FormMessage message={message} />
       <Button

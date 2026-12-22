@@ -1,15 +1,19 @@
-import { useDropzone } from "react-dropzone";
+import { useDropzone, type FileRejection } from "react-dropzone";
 import React, { useState } from "react";
 import { Upload as UploadIcon } from "lucide-react";
 import { receiptSchema } from "@/schema";
 import { Spinner } from "../../components/ui/spinner";
 import { Button } from "../../components/ui/button";
 import { useMutation } from "@tanstack/react-query";
+import { cn } from "@/lib/utils";
 import type { ReceiptSchema } from "./types";
 import { analyzeReceipt } from "@/services/api";
 
 const ANALYZE_ERROR =
   "We couldn't analyze the receipt. Please try again or enter details manually.";
+
+// Must match the backend (src/config/config.ts).
+const MAX_FILE_SIZE = 5 * 1024 * 1024;
 
 export default function Upload({
   setData,
@@ -52,66 +56,91 @@ export default function Upload({
     mutation.mutate(file);
   };
 
+  const onDropRejected = (rejections: FileRejection[]) => {
+    const rejection = rejections[0];
+    if (!rejection) return;
+
+    const codes = rejection.errors.map((error) => error.code);
+    if (codes.includes("file-too-large")) {
+      setError("That file is too large. The maximum size is 5 MB.");
+    } else if (codes.includes("file-invalid-type")) {
+      setError(
+        "That file type isn't supported. Upload a JPG, PNG or WEBP image.",
+      );
+    } else if (codes.includes("too-many-files")) {
+      setError("Please upload one file at a time.");
+    } else {
+      setError(
+        "We couldn't use that file. Upload a JPG, PNG or WEBP image up to 5 MB.",
+      );
+    }
+  };
+
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
-    accept: { "image/*": [], "application/pdf": [] },
+    onDropRejected,
+    accept: { "image/jpeg": [], "image/png": [], "image/webp": [] },
     maxFiles: 1,
-    maxSize: 1024 * 1024 * 10, // 10MB limit
+    maxSize: MAX_FILE_SIZE,
   });
 
   return (
-    <div className="flex flex-col gap-10 justify-center items-center min-h-52">
-      <p className="text-center text-gray-500">
+    <div className="flex min-h-52 flex-col items-center justify-center gap-10">
+      <p className="text-center text-muted-foreground">
         Upload your receipt and we'll extract the details automatically.
       </p>
-      {/* Dropzone */}
+
       {!mutation.isPending ? (
         <div
           {...getRootProps()}
-          style={{
-            border: "2px dashed #ccc",
-            borderRadius: "8px",
-            padding: "40px",
-            textAlign: "center",
-            cursor: "pointer",
-            background: isDragActive ? "#f0f8ff" : "#fafafa",
-          }}
-          className="w-full hover:bg-blue-50! hover:border-blue-300! hover:border-2! hover:border-dashed! cursor-pointer transition"
+          className={cn(
+            "w-full cursor-pointer rounded-xl border-2 border-dashed border-border bg-muted/30 p-10 text-center transition-colors",
+            "hover:border-primary/50 hover:bg-muted/50",
+            isDragActive && "border-primary bg-primary/5",
+          )}
         >
           <input {...getInputProps()} />
           {isDragActive ? (
-            <p>Drop the receipt here...</p>
+            <p className="font-medium">Drop the receipt here…</p>
           ) : (
-            <div className="bg-blue-100 w-fit mx-auto mb-2 p-2 rounded-md">
-              <UploadIcon className="bg-blue-100 text-blue-400" />
+            <div className="mx-auto mb-3 w-fit rounded-lg bg-primary/10 p-2 text-primary">
+              <UploadIcon className="size-5" />
             </div>
           )}
-          <p>Tab to upload receipt</p>
-          <p style={{ color: "#aaa", fontSize: "12px" }}>
-            PNG, JPG or PDF up to 10MB
+          <p className="text-sm font-medium">Click to browse or drop a file</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            JPG, PNG or WEBP up to 5 MB
           </p>
         </div>
       ) : (
         <div className="flex flex-col items-center justify-center gap-2">
           <Spinner />
-          <p className="text-gray-600">Analyzing receipt...</p>
+          <p className="text-muted-foreground">Analyzing receipt…</p>
         </div>
       )}
-      {/* Add a link to the form to allow manual entry */}
+
       {!mutation.isPending && (
-        <div className="text-sm text-muted-foreground flex flex-col items-center">
-          <p className="m-0">Don't have a receipt image ?</p>
+        <div className="flex flex-col items-center text-sm text-muted-foreground">
+          <p>Don't have a receipt image?</p>
           <Button
             type="button"
-            onClick={() => setStep("form")}
-            className="text-blue-500 m-0 p-0 text-xs"
+            onClick={() => {
+              setData(null);
+              setStep("form");
+            }}
+            className="m-0 p-0 text-xs"
             variant="link"
           >
             Enter details manually
           </Button>
         </div>
       )}
-      {error && <p className="text-red-500 text-center">{error}</p>}
+
+      {error && (
+        <p role="alert" className="text-center text-destructive">
+          {error}
+        </p>
+      )}
     </div>
   );
 }
