@@ -7,6 +7,17 @@ import Form from "./Form";
 import Upload from "./Upload";
 import AuthRequired from "@/components/AuthRequired";
 import { Spinner } from "@/components/ui/spinner";
+import { cn } from "@/lib/utils";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 export function Add() {
   const { data: session, isLoading } = useQuery({
@@ -16,6 +27,8 @@ export function Add() {
 
   const [data, setData] = useState<ReceiptSchema | null>(null);
   const [step, setStep] = useState<"upload" | "form">("upload");
+  const [dirty, setDirty] = useState(false);
+  const [confirmLeave, setConfirmLeave] = useState(false);
 
   if (isLoading) {
     return (
@@ -28,25 +41,43 @@ export function Add() {
     return <AuthRequired />;
   }
 
+  const stepIndex = step === "upload" ? 1 : 2;
+
+  const handleBack = () => {
+    if (dirty) {
+      setConfirmLeave(true);
+      return;
+    }
+    setStep("upload");
+  };
+
   return (
     <div className="space-y-8 max-w-xl mx-auto">
       <div className="flex items-center gap-2">
         {step === "form" && (
-          <ArrowLeft
-            className="cursor-pointer text-gray-500 hover:text-gray-700 transition-colors"
-            onClick={() => setStep("upload")}
-            size={18}
-          />
+          <button
+            type="button"
+            aria-label="Go back"
+            onClick={handleBack}
+            className="cursor-pointer rounded-full p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          >
+            <ArrowLeft className="size-4" />
+          </button>
         )}
-        <h1 className="text-3xl max-sm:text-2xl font-medium">Add Receipt</h1>
+        <h1 className="font-heading text-3xl font-medium max-sm:text-2xl">
+          Add Receipt
+        </h1>
       </div>
       <div className="flex gap-2">
-        <div
-          className={`flex-1 h-1 rounded-full ${step === "upload" || step === "form" ? "bg-blue-500" : "bg-gray-200"}`}
-        />
-        <div
-          className={`flex-1 h-1 rounded-full ${step === "form" ? "bg-blue-500" : "bg-gray-200"}`}
-        />
+        {[1, 2].map((segment) => (
+          <div
+            key={segment}
+            className={cn(
+              "h-1 flex-1 rounded-full transition-colors",
+              segment <= stepIndex ? "bg-primary" : "bg-muted",
+            )}
+          />
+        ))}
       </div>
       {step === "upload" && <Upload setData={setData} setStep={setStep} />}
       {step === "form" && (
@@ -55,8 +86,39 @@ export function Add() {
           amount={data?.amount}
           date={data?.date}
           category={data?.category}
+          extracted={data !== null}
+          onDirtyChange={setDirty}
         />
       )}
+
+      <AlertDialog
+        open={confirmLeave}
+        onOpenChange={(open) => {
+          if (!open) setConfirmLeave(false);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Discard this receipt?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Your changes won't be saved.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep editing</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => {
+                setConfirmLeave(false);
+                setDirty(false);
+                setStep("upload");
+              }}
+            >
+              Discard
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
