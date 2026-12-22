@@ -1,6 +1,7 @@
 import { fetchUserMonthlySpending } from "@/services/api";
 import { useQuery } from "@tanstack/react-query";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
+import { Skeleton } from "@/components/ui/skeleton";
 
 import {
   ChartContainer,
@@ -12,7 +13,7 @@ import {
 const chartConfig = {
   total: {
     label: "Total",
-    color: "#2563eb",
+    color: "var(--primary)",
   },
 } satisfies ChartConfig;
 
@@ -48,7 +49,7 @@ export function ChartBarDemoLegend({
 }
 
 export function MonthlySpending({ year }: { year: number }) {
-  const { data } = useQuery({
+  const { data, isLoading } = useQuery({
     queryKey: ["spending", year],
     queryFn: () => fetchUserMonthlySpending(year),
   });
@@ -61,12 +62,14 @@ export function MonthlySpending({ year }: { year: number }) {
   }));
 
   return (
-    <div className="bg-white p-4 rounded-md">
-      <span className="tracking-wider font-medium mb-4 block">
-        Monthly Spending
-      </span>
-      {data?.data?.length === 0 ? (
-        <p className="text-gray-500 text-sm">No spending data for this year.</p>
+    <div className="rounded-2xl bg-card p-4">
+      <span className="mb-4 block font-medium">Monthly Spending</span>
+      {isLoading ? (
+        <Skeleton className="h-50 w-full" />
+      ) : !data?.data?.length ? (
+        <p className="text-sm text-muted-foreground">
+          No spending data for this year.
+        </p>
       ) : (
         <ChartBarDemoLegend chartData={transformedData ?? []} />
       )}
