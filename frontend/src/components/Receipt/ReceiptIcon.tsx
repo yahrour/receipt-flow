@@ -11,6 +11,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { formatCategory } from "@/lib/format";
 import type { ReceiptCategory } from "@/types";
 
 type CategoryIcon = {
@@ -89,7 +90,9 @@ export function ReceiptIcon({
         )}
       >
         <Icon className={cn(colorClass, "size-4")} />
-        <span className={cn("capitalize text-sm", colorClass)}>{category}</span>
+        <span className={cn("text-sm", colorClass)}>
+          {formatCategory(category)}
+        </span>
       </div>
     );
   }

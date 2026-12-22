@@ -3,17 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { fetchAnalyticsSummary, fetchUserPreferences } from "@/services/api";
 import { DEFAULT_CURRENCY } from "@/constants";
 import { Skeleton } from "@/components/ui/skeleton";
-
-function formatMoney(value: number, currency: string): string {
-  try {
-    return new Intl.NumberFormat(undefined, {
-      style: "currency",
-      currency,
-    }).format(value);
-  } catch {
-    return `${currency} ${value.toFixed(2)}`;
-  }
-}
+import { formatMoney } from "@/lib/format";
 
 export function Summary({ date }: { date: Date }) {
   const month = date.getMonth() + 1;

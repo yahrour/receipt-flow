@@ -1,4 +1,3 @@
-import { useRef } from "react";
 import {
   InputGroup,
   InputGroupAddon,
@@ -16,58 +15,47 @@ import {
 } from "../../components/ui/select";
 import { RECEIPT_CATEGORIES } from "@/constants";
 import { DateNav } from "../../components/DateNav";
+import { formatCategory } from "@/lib/format";
 
 export function ActionBar({
-  search,
-  setSearch,
+  searchValue,
+  onSearchValueChange,
   category,
   setCategory,
   date,
   setDate,
 }: {
-  search: string | null;
-  setSearch: React.Dispatch<React.SetStateAction<string | null>>;
+  searchValue: string;
+  onSearchValueChange: (value: string) => void;
   category: string | null;
   setCategory: React.Dispatch<React.SetStateAction<string | null>>;
   date: Date;
   setDate: React.Dispatch<React.SetStateAction<Date>>;
 }) {
-  const debounceTimer = useRef<undefined | number>(undefined);
-  const handleChange = (
-    e: React.ChangeEvent<HTMLInputElement, HTMLInputElement>,
-  ) => {
-    clearTimeout(debounceTimer.current);
-    debounceTimer.current = setTimeout(() => {
-      setSearch(e.target.value);
-    }, 500);
-  };
   return (
     <div className="flex items-center justify-between gap-2 max-sm:flex-col">
       <InputGroup>
         <InputGroupInput
           placeholder="Search merchant"
-          onChange={handleChange}
+          value={searchValue}
+          onChange={(event) => onSearchValueChange(event.target.value)}
           id="searchInput"
         />
         <InputGroupAddon>
           <Search />
         </InputGroupAddon>
-        <InputGroupAddon
-          align="inline-end"
-          className="cursor-pointer hover:text-black"
-          onClick={() => {
-            if (!search) return;
-            setSearch("");
-            const input = document.getElementById(
-              "searchInput",
-            ) as HTMLInputElement;
-            if (input) {
-              input.value = "";
-            }
-          }}
-        >
-          <XIcon />
-        </InputGroupAddon>
+        {searchValue && (
+          <InputGroupAddon align="inline-end">
+            <button
+              type="button"
+              aria-label="Clear search"
+              className="cursor-pointer text-muted-foreground transition-colors hover:text-foreground"
+              onClick={() => onSearchValueChange("")}
+            >
+              <XIcon />
+            </button>
+          </InputGroupAddon>
+        )}
       </InputGroup>
       <div className="flex items-center gap-2 w-full">
         <Select
@@ -81,13 +69,9 @@ export function ActionBar({
             <SelectGroup>
               <SelectLabel>Categories</SelectLabel>
               <SelectItem value="all">All</SelectItem>
-              {RECEIPT_CATEGORIES.map((category) => (
-                <SelectItem
-                  value={category}
-                  className="capitalize"
-                  key={category}
-                >
-                  {category}
+              {RECEIPT_CATEGORIES.map((value) => (
+                <SelectItem value={value} key={value}>
+                  {formatCategory(value)}
                 </SelectItem>
               ))}
             </SelectGroup>

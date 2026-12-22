@@ -31,6 +31,9 @@ export function EditReceiptDialog({
   category,
   close,
   showLabel = true,
+  open,
+  onOpenChange,
+  showTrigger = true,
 }: {
   id: number;
   merchant: string;
@@ -39,26 +42,39 @@ export function EditReceiptDialog({
   category: ReceiptCategory;
   close?: () => void;
   showLabel?: boolean;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  showTrigger?: boolean;
 }) {
-  const [isOpen, setIsOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const isControlled = open !== undefined;
+  const isOpen = isControlled ? open : internalOpen;
+
+  const setIsOpen = (next: boolean) => {
+    if (isControlled) {
+      onOpenChange?.(next);
+    } else {
+      setInternalOpen(next);
+    }
+  };
+
   return (
-    <Dialog
-      open={isOpen}
-      onOpenChange={(open) => {
-        setIsOpen(open);
-      }}
-    >
-      <DialogTrigger
-        onClick={() => {
-          close?.();
-        }}
-        className="w-16 h-full rounded-none m-0 outline-none cursor-pointer flex flex-col gap-1 items-center justify-center"
-      >
-        <Pencil className="size-5 text-gray-600" />
-        {showLabel && (
-          <span className="text-xs tracking-wider text-gray-600">Edit</span>
-        )}
-      </DialogTrigger>
+    <Dialog open={isOpen} onOpenChange={setIsOpen}>
+      {showTrigger && (
+        <DialogTrigger
+          onClick={() => {
+            close?.();
+          }}
+          className="w-16 h-full rounded-none m-0 cursor-pointer flex flex-col gap-1 items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+        >
+          <Pencil className="size-5 text-muted-foreground" />
+          {showLabel && (
+            <span className="text-xs tracking-wider text-muted-foreground">
+              Edit
+            </span>
+          )}
+        </DialogTrigger>
+      )}
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Edit Receipt</DialogTitle>

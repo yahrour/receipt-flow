@@ -8,6 +8,7 @@ import {
   type ChartConfig,
 } from "@/components/ui/chart";
 import { Skeleton } from "@/components/ui/skeleton";
+import { formatCategory } from "@/lib/format";
 import type { ReceiptCategory } from "@/types";
 
 const CATEGORY_COLORS: Record<ReceiptCategory, string> = {
@@ -21,10 +22,6 @@ const CATEGORY_COLORS: Record<ReceiptCategory, string> = {
   TRAVEL: "#06b6d4",
   OTHER: "#94a3b8",
 };
-
-function titleCase(value: string): string {
-  return value.charAt(0).toUpperCase() + value.slice(1).toLowerCase();
-}
 
 export function CategorySpending({
   month,
@@ -49,7 +46,7 @@ export function CategorySpending({
     chartData.map((item) => [
       item.category,
       {
-        label: titleCase(item.category),
+        label: formatCategory(item.category),
         color: CATEGORY_COLORS[item.category],
       },
     ]),
@@ -99,7 +96,7 @@ export function CategorySpending({
                     className="flex items-center gap-2 text-sm sm:max-w-37.5"
                   >
                     <span className="text-muted-foreground">
-                      {titleCase(item.category)}
+                      {formatCategory(item.category)}
                     </span>
                     <span className="ml-auto font-medium">
                       {percentage > 0 && percentage < 1
