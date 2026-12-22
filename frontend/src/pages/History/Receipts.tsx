@@ -5,8 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
 import { useReceipts } from "@/hooks/useReceipts";
+import { groupReceiptsByDay } from "@/lib/receipts";
 import { cn } from "@/lib/utils";
-import { format, isToday, isYesterday } from "date-fns";
 import { useMemo } from "react";
 
 export default function Receipts({
@@ -31,24 +31,7 @@ export default function Receipts({
     hasNextPage,
   } = useReceipts(search, category, date);
 
-  const groupedReceipts = useMemo(() => {
-    return receipts.reduce(
-      (acc, receipt) => {
-        let label: string;
-        if (isToday(receipt.receipt_date)) {
-          label = "TODAY";
-        } else if (isYesterday(receipt.receipt_date)) {
-          label = "YESTERDAY";
-        } else {
-          label = format(receipt.receipt_date, "MMMM dd, yyyy").toUpperCase();
-        }
-
-        (acc[label] ??= []).push(receipt);
-        return acc;
-      },
-      {} as Record<string, typeof receipts>,
-    );
-  }, [receipts]);
+  const groups = useMemo(() => groupReceiptsByDay(receipts), [receipts]);
 
   if (isLoading) {
     return (
@@ -80,10 +63,10 @@ export default function Receipts({
         isRefreshing && "opacity-60 transition-opacity",
       )}
     >
-      {Object.entries(groupedReceipts).map(([dateLabel, group]) => (
-        <section key={dateLabel}>
+      {groups.map(({ label, receipts: group }) => (
+        <section key={label}>
           <h3 className="text-xs font-semibold text-muted-foreground mb-4 tracking-wider">
-            {dateLabel}
+            {label}
           </h3>
 
           <div>

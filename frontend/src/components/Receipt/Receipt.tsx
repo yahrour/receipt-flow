@@ -53,7 +53,7 @@ export function Receipt({ receipt, firstOne, lastOne }: Props) {
       setOffset(0);
       setRevealed(false);
     },
-    trackMouse: true,
+    trackMouse: false,
     trackTouch: true,
     delta: { up: 10000, down: 10000, left: 10, right: 10 }, // ignore vertical swipes entirely
     preventScrollOnSwipe: true,
@@ -119,8 +119,21 @@ export function Receipt({ receipt, firstOne, lastOne }: Props) {
             </span>
           </div>
         </div>
-        <div className="font-medium">
-          {formatMoney(receipt.amount, currency)}
+        <div className="flex items-center gap-2">
+          <span className="font-medium">
+            {formatMoney(receipt.amount, currency)}
+          </span>
+          <Button
+            aria-label={`Delete receipt from ${receipt.merchant}`}
+            variant="ghost"
+            className="hidden cursor-pointer text-muted-foreground hover:text-destructive sm:inline-flex"
+            onClick={(event) => {
+              event.stopPropagation();
+              void remove(receipt.id);
+            }}
+          >
+            <Trash2 className="size-5" />
+          </Button>
         </div>
       </div>
 
