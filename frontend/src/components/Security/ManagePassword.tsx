@@ -25,8 +25,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AnimatePresence, motion } from "framer-motion";
-import type { SecurityContextState } from "./types";
-import type { Message } from "@/types";
+import type { Message, SecurityContextState } from "@/types";
 import { FormMessage } from "@/components/FormMessage";
 import { cn } from "@/lib/utils";
 

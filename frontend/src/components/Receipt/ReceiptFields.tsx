@@ -12,8 +12,11 @@ import {
   InputGroupAddon,
   InputGroupInput,
 } from "@/components/ui/input-group";
-import { DatePicker } from "@/pages/Add/DatePicker";
-import type { ReceiptFormValues, ReceiptSchema } from "@/pages/Add/types";
+import { DatePicker } from "@/components/AddReceipt/DatePicker";
+import type {
+  ReceiptFormValues,
+  ReceiptSchema,
+} from "@/components/AddReceipt/types";
 import { RECEIPT_CATEGORIES } from "@/constants";
 import { cn } from "@/lib/utils";
 

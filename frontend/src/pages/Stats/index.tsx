@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { Summary } from "./Summary";
-import { MonthlySpending } from "./MonthlySpending";
-import { CategorySpending } from "./CategorySpending";
+import { Summary } from "@/components/Stats/Summary";
+import { MonthlySpending } from "@/components/Stats/MonthlySpending";
+import { CategorySpending } from "@/components/Stats/CategorySpending";
 import { useQuery } from "@tanstack/react-query";
 import { authClient } from "@/lib/auth";
 import { Spinner } from "@/components/ui/spinner";
