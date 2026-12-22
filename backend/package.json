@@ -5,10 +5,12 @@
   "scripts": {
     "init": "tsx --env-file .env scripts/init.ts",
     "postinstall": "prisma generate",
+    "db:seed": "tsx --env-file .env prisma/seed.ts",
     "build": "tsc",
     "start": "node --env-file .env dist/server.js",
     "dev": "tsx --env-file .env --watch src/server.ts",
     "type-check": "tsc --noEmit",
+    "type-check:seed": "tsc --noEmit -p tsconfig.seed.json",
     "lint": "eslint .",
     "lint:fix": "eslint --fix .",
     "lint:staged": "eslint --fix --no-warn-ignored",

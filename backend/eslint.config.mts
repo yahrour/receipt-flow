@@ -25,7 +25,11 @@ export default defineConfig(
     },
     languageOptions: {
       parserOptions: {
-        project: ["./tsconfig.json", "./tsconfig.jest.json"],
+        project: [
+          "./tsconfig.json",
+          "./tsconfig.jest.json",
+          "./tsconfig.seed.json",
+        ],
         tsconfigRootDir: import.meta.dirname,
       },
     },
