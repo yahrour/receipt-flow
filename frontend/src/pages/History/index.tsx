@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { authClient } from "@/lib/auth";
 import { Spinner } from "@/components/ui/spinner";
 import AuthRequired from "@/components/AuthRequired";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { ActionBar } from "./ActionBar";
 import { ReceiptsTable } from "./ReceiptsTable";
 import Receipts from "./Receipts";
@@ -12,9 +13,20 @@ export function History() {
     queryKey: ["session"],
     queryFn: () => authClient.getSession(),
   });
+
+  const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState<string | null>(null);
   const [category, setCategory] = useState<string | null>(null);
   const [date, setDate] = useState<Date>(new Date());
+
+  const isDesktop = useMediaQuery("(min-width: 640px)");
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setSearch(searchInput.trim() || null);
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
 
   if (isLoading) {
     return (
@@ -27,27 +39,38 @@ export function History() {
     return <AuthRequired />;
   }
 
+  const clearFilters = () => {
+    setSearchInput("");
+    setSearch(null);
+    setCategory(null);
+  };
+
   return (
     <div className="space-y-8 mx-auto">
-      <div>
-        <h1 className="text-3xl font-medium">History</h1>
-      </div>
+      <h1 className="font-heading text-3xl font-medium">History</h1>
       <ActionBar
-        search={search}
-        setSearch={setSearch}
+        searchValue={searchInput}
+        onSearchValueChange={setSearchInput}
         category={category}
         setCategory={setCategory}
         date={date}
         setDate={setDate}
       />
-      <div>
-        <div className="sm:block hidden">
-          <ReceiptsTable date={date} search={search} category={category} />
-        </div>
-        <div className="max-sm:block hidden">
-          <Receipts date={date} search={search} category={category} />
-        </div>
-      </div>
+      {isDesktop ? (
+        <ReceiptsTable
+          date={date}
+          search={search}
+          category={category}
+          onClearFilters={clearFilters}
+        />
+      ) : (
+        <Receipts
+          date={date}
+          search={search}
+          category={category}
+          onClearFilters={clearFilters}
+        />
+      )}
     </div>
   );
 }
