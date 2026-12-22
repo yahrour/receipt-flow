@@ -7,16 +7,16 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "../../components/ui/table";
+} from "@/components/ui/table";
 import { fetchUserPreferences } from "@/services/api";
-import { Spinner } from "../../components/ui/spinner";
+import { Spinner } from "@/components/ui/spinner";
 import { format } from "date-fns";
 import { Trash2 } from "lucide-react";
-import { Button } from "../../components/ui/button";
-import { EditReceiptDialog } from "../../components/Receipt/EditReceipt";
-import { ReceiptEmptyState } from "../../components/Receipt/ReceiptEmptyState";
-import { ReceiptErrorState } from "../../components/Receipt/ReceiptErrorState";
-import { ReceiptIcon } from "../../components/Receipt/ReceiptIcon";
+import { Button } from "@/components/ui/button";
+import { EditReceiptDialog } from "@/components/Receipt/EditReceipt";
+import { ReceiptEmptyState } from "@/components/Receipt/ReceiptEmptyState";
+import { ReceiptErrorState } from "@/components/Receipt/ReceiptErrorState";
+import { ReceiptIcon } from "@/components/Receipt/ReceiptIcon";
 import { useReceipts } from "@/hooks/useReceipts";
 import { useDeleteReceipt } from "@/hooks/useDeleteReceipt";
 import { formatCategory, formatMoney } from "@/lib/format";

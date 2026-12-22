@@ -4,9 +4,9 @@ import { authClient } from "@/lib/auth";
 import { Spinner } from "@/components/ui/spinner";
 import AuthRequired from "@/components/AuthRequired";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
-import { ActionBar } from "./ActionBar";
-import { ReceiptsTable } from "./ReceiptsTable";
-import Receipts from "./Receipts";
+import { ActionBar } from "@/components/History/ActionBar";
+import { ReceiptsTable } from "@/components/History/ReceiptsTable";
+import Receipts from "@/components/History/Receipts";
 
 export function History() {
   const { data: session, isLoading } = useQuery({

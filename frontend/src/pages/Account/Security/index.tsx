@@ -4,10 +4,10 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { ChevronLeft } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
-import { ManageEmail } from "./ManageEmail";
-import { ManagePassword } from "./ManagePassword";
-import { ManageSessions } from "./ManageSessions";
-import type { SecuritySection } from "./types";
+import { ManageEmail } from "@/components/Security/ManageEmail";
+import { ManagePassword } from "@/components/Security/ManagePassword";
+import { ManageSessions } from "@/components/Security/ManageSessions";
+import type { SecuritySection } from "@/types";
 
 export function Security() {
   const { data: session, isLoading: sessionLoading } = useQuery({

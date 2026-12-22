@@ -2,9 +2,9 @@ import { authClient } from "@/lib/auth";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { ArrowLeft } from "lucide-react";
-import type { ReceiptSchema } from "./types";
-import Form from "./Form";
-import Upload from "./Upload";
+import type { ReceiptSchema } from "@/components/AddReceipt/types";
+import Form from "@/components/AddReceipt/Form";
+import Upload from "@/components/AddReceipt/Upload";
 import AuthRequired from "@/components/AuthRequired";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
@@ -19,7 +19,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
-export function Add() {
+export function AddReceipt() {
   const { data: session, isLoading } = useQuery({
     queryKey: ["session"],
     queryFn: () => authClient.getSession(),

@@ -21,7 +21,7 @@ import { queryClient } from "@/main";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AnimatePresence, motion } from "framer-motion";
 import { cn } from "@/lib/utils";
-import type { SecurityContextState } from "./types";
+import type { SecurityContextState } from "@/types";
 
 type DeviceSession = {
   id: string;

@@ -22,11 +22,10 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { authClient } from "@/lib/auth";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AnimatePresence, motion } from "framer-motion";
-import type { Message } from "@/types";
+import type { Message, SecurityContextState } from "@/types";
 import { changeEmail } from "@/services/api";
 import { FormMessage } from "@/components/FormMessage";
 import { cn } from "@/lib/utils";
-import type { SecurityContextState } from "./types";
 
 type UpdateEmailSchema = z.infer<typeof updateEmailSchema>;
 

@@ -7,8 +7,8 @@ import { formatMoney } from "@/lib/format";
 import { fetchAnalyticsSummary, fetchUserPreferences } from "@/services/api";
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { Summary } from "./Summary";
-import { Receipts } from "./Receipts";
+import { Summary } from "@/components/Home/Summary";
+import { Receipts } from "@/components/Home/Receipts";
 
 export function Home() {
   const { data: session, isLoading } = useQuery({

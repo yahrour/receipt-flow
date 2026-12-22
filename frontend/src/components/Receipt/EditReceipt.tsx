@@ -11,7 +11,10 @@ import type { Message, ReceiptCategory, ReceiptPayload } from "@/types";
 import { DEFAULT_CURRENCY } from "@/constants";
 import { queryClient } from "@/main";
 import { format } from "date-fns";
-import type { ReceiptFormValues, ReceiptSchema } from "@/pages/Add/types";
+import type {
+  ReceiptFormValues,
+  ReceiptSchema,
+} from "@/components/AddReceipt/types";
 import { ReceiptFields } from "./ReceiptFields";
 import { FormMessage } from "@/components/FormMessage";
 import { fetchUserPreferences, updateReceipt } from "@/services/api";

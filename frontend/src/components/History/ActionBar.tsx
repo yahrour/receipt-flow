@@ -2,7 +2,7 @@ import {
   InputGroup,
   InputGroupAddon,
   InputGroupInput,
-} from "../../components/ui/input-group";
+} from "@/components/ui/input-group";
 import { Search, XIcon } from "lucide-react";
 import {
   Select,
@@ -12,9 +12,9 @@ import {
   SelectLabel,
   SelectTrigger,
   SelectValue,
-} from "../../components/ui/select";
+} from "@/components/ui/select";
 import { RECEIPT_CATEGORIES } from "@/constants";
-import { DateNav } from "../../components/DateNav";
+import { DateNav } from "@/components/DateNav";
 import { formatCategory } from "@/lib/format";
 
 export function ActionBar({
