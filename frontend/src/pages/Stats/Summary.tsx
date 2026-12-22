@@ -2,95 +2,85 @@ import { Calculator, DollarSign, Receipt, type LucideIcon } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { fetchAnalyticsSummary, fetchUserPreferences } from "@/services/api";
 import { DEFAULT_CURRENCY } from "@/constants";
+import { Skeleton } from "@/components/ui/skeleton";
+
+function formatMoney(value: number, currency: string): string {
+  try {
+    return new Intl.NumberFormat(undefined, {
+      style: "currency",
+      currency,
+    }).format(value);
+  } catch {
+    return `${currency} ${value.toFixed(2)}`;
+  }
+}
 
 export function Summary({ date }: { date: Date }) {
-  const { data: analytics } = useQuery({
-    queryKey: [
-      "analytics",
-      "analyticsSummary",
-      date.getMonth() + 1,
-      date.getFullYear(),
-    ],
-    queryFn: () =>
-      fetchAnalyticsSummary(date.getMonth() + 1, date.getFullYear()),
+  const month = date.getMonth() + 1;
+  const year = date.getFullYear();
+
+  const { data: analytics, isLoading } = useQuery({
+    queryKey: ["analytics", "analyticsSummary", month, year],
+    queryFn: () => fetchAnalyticsSummary(month, year),
   });
   const { data: preferences } = useQuery({
     queryKey: ["preferences"],
     queryFn: fetchUserPreferences,
   });
 
+  const currency = preferences?.data.currency ?? DEFAULT_CURRENCY;
+
   return (
     <div className="flex flex-wrap gap-4 max-sm:flex-col">
       <StatCard
         icon={DollarSign}
-        iconBgClassName="bg-blue-100"
-        iconClassName="text-blue-500"
-        label="TOTAL SPENT"
+        label="Total spent"
         value={
-          analytics
-            ? `${preferences?.data.currency || DEFAULT_CURRENCY} ${analytics.data.total_amount}`
-            : "Loading..."
+          isLoading || !analytics
+            ? undefined
+            : formatMoney(analytics.data.total_amount, currency)
         }
-        className="flex-1 w-full"
       />
-
       <StatCard
         icon={Receipt}
-        iconBgClassName="bg-green-100"
-        iconClassName="text-green-500"
-        label="RECEIPTS"
-        value={analytics ? analytics.data.total_receipts : "Loading..."}
-        className="flex-1 w-full"
+        label="Receipts"
+        value={
+          isLoading || !analytics ? undefined : analytics.data.total_receipts
+        }
       />
-
       <StatCard
         icon={Calculator}
-        iconBgClassName="bg-purple-100"
-        iconClassName="text-purple-500"
-        label="AVG/RECEIPTS"
+        label="Average"
         value={
-          analytics
-            ? `${preferences?.data.currency || DEFAULT_CURRENCY} ${analytics.data.average}`
-            : "Loading..."
+          isLoading || !analytics
+            ? undefined
+            : formatMoney(analytics.data.average, currency)
         }
-        className="flex-1 w-full"
       />
     </div>
   );
 }
 
-type StatCardProps = {
-  icon: LucideIcon;
-  iconBgClassName: string;
-  iconClassName: string;
-  label: string;
-  value: string | number;
-  className?: string;
-};
-
 function StatCard({
   icon: Icon,
-  iconBgClassName,
-  iconClassName,
   label,
   value,
-  className,
-}: StatCardProps) {
+}: {
+  icon: LucideIcon;
+  label: string;
+  value: string | number | undefined;
+}) {
   return (
-    <div
-      className={`flex gap-4 bg-white w-fit p-4 rounded-md ${className || ""}`}
-    >
-      <div
-        className={`flex items-center justify-center w-12 h-12 p-2 rounded-md ${iconBgClassName}`}
-      >
-        <Icon className={`${iconClassName} size-6`} />
+    <div className="flex flex-1 flex-col gap-1 rounded-2xl bg-card p-4">
+      <div className="flex items-center gap-1.5 text-muted-foreground">
+        <Icon className="size-3.5" />
+        <span className="text-xs font-medium uppercase">{label}</span>
       </div>
-      <div className="flex flex-col justify-between">
-        <span className="text-gray-500 text-xs font-medium uppercase">
-          {label}
-        </span>
-        <span className="font-bold">{value}</span>
-      </div>
+      {value === undefined ? (
+        <Skeleton className="h-7 w-24" />
+      ) : (
+        <span className="truncate text-xl font-semibold">{value}</span>
+      )}
     </div>
   );
 }

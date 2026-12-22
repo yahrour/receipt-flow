@@ -7,18 +7,24 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from "@/components/ui/chart";
+import { Skeleton } from "@/components/ui/skeleton";
+import type { ReceiptCategory } from "@/types";
 
-const CATEGORY_COLORS: Record<string, string> = {
-  groceries: "#22c55e",
-  restaurant: "#f97316",
-  transport: "#3b82f6",
-  entertainment: "#a855f7",
-  health: "#ef4444",
-  shopping: "#ec4899",
-  utilities: "#eab308",
-  travel: "#06b6d4",
-  other: "#94a3b8",
+const CATEGORY_COLORS: Record<ReceiptCategory, string> = {
+  GROCERY: "#22c55e",
+  RESTAURANT: "#f97316",
+  TRANSPORT: "#3b82f6",
+  ENTERTAINMENT: "#a855f7",
+  HEALTH: "#ef4444",
+  SHOPPING: "#ec4899",
+  UTILITY: "#eab308",
+  TRAVEL: "#06b6d4",
+  OTHER: "#94a3b8",
 };
+
+function titleCase(value: string): string {
+  return value.charAt(0).toUpperCase() + value.slice(1).toLowerCase();
+}
 
 export function CategorySpending({
   month,
@@ -27,7 +33,7 @@ export function CategorySpending({
   month: number | null;
   year: number | null;
 }) {
-  const { data: spending } = useQuery({
+  const { data: spending, isLoading } = useQuery({
     queryKey: ["categorySpending", month, year],
     queryFn: () => fetchUserCategorySpending(month, year),
   });
@@ -39,13 +45,12 @@ export function CategorySpending({
       fill: `var(--color-${item.category})`,
     })) ?? [];
 
-  // Build chartConfig dynamically from the data
   const chartConfig = Object.fromEntries(
     chartData.map((item) => [
       item.category,
       {
-        label: item.category.charAt(0).toUpperCase() + item.category.slice(1),
-        color: CATEGORY_COLORS[item.category] ?? "#94a3b8",
+        label: titleCase(item.category),
+        color: CATEGORY_COLORS[item.category],
       },
     ]),
   ) satisfies ChartConfig;
@@ -53,18 +58,17 @@ export function CategorySpending({
   const total = chartData.reduce((sum, item) => sum + item.total, 0);
 
   return (
-    <div className="bg-white p-4 rounded-md">
-      <span className="tracking-wider font-medium mb-4 block">
-        Spending by Category
-      </span>
+    <div className="rounded-2xl bg-card p-4">
+      <span className="mb-4 block font-medium">Spending by Category</span>
       <div>
-        {spending?.data?.length === 0 ? (
-          <p className="text-gray-500 text-sm">
+        {isLoading ? (
+          <Skeleton className="h-50 w-full" />
+        ) : !spending?.data?.length ? (
+          <p className="text-sm text-muted-foreground">
             No spending data for this month.
           </p>
         ) : (
-          <div className="flex flex-col items-center sm:flex-row sm:items-center gap-4">
-            {/* Chart — no legend inside */}
+          <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-center">
             <ChartContainer
               config={chartConfig}
               className="h-50 w-50 shrink-0 [&>svg]:overflow-visible"
@@ -86,28 +90,21 @@ export function CategorySpending({
               </PieChart>
             </ChartContainer>
 
-            {/* Legend — plain ul, full Tailwind control */}
-            <ul className="flex flex-col gap-2 w-full">
+            <ul className="flex w-full flex-col gap-2">
               {chartData.map((item) => {
-                const percentage =
-                  total > 0 ? ((item.total / total) * 100).toFixed(0) : "0";
+                const percentage = total > 0 ? (item.total / total) * 100 : 0;
                 return (
                   <li
                     key={item.category}
                     className="flex items-center gap-2 text-sm sm:max-w-37.5"
                   >
-                    <span
-                      className="inline-block size-2.5 rounded-full shrink-0"
-                      style={{
-                        backgroundColor:
-                          CATEGORY_COLORS[item.category] ?? "#94a3b8",
-                      }}
-                    />
-                    <span className="text-gray-600 capitalize">
-                      {item.category}
+                    <span className="text-muted-foreground">
+                      {titleCase(item.category)}
                     </span>
-                    <span className="ml-auto font-medium text-gray-900">
-                      {percentage}%
+                    <span className="ml-auto font-medium">
+                      {percentage > 0 && percentage < 1
+                        ? "<1%"
+                        : `${Math.round(percentage)}%`}
                     </span>
                   </li>
                 );
