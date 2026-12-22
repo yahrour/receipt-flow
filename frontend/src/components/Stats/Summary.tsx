@@ -1,5 +1,5 @@
 import { Calculator, DollarSign, Receipt } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
+import { useQueries } from "@tanstack/react-query";
 import { fetchAnalyticsSummary, fetchUserPreferences } from "@/services/api";
 import { DEFAULT_CURRENCY } from "@/constants";
 import { StatCard } from "@/components/StatCard";
@@ -9,16 +9,22 @@ export function Summary({ date }: { date: Date }) {
   const month = date.getMonth() + 1;
   const year = date.getFullYear();
 
-  const { data: analytics, isLoading } = useQuery({
-    queryKey: ["analytics", "analyticsSummary", month, year],
-    queryFn: () => fetchAnalyticsSummary(month, year),
-  });
-  const { data: preferences } = useQuery({
-    queryKey: ["preferences"],
-    queryFn: fetchUserPreferences,
+  const [analyticsQuery, preferencesQuery] = useQueries({
+    queries: [
+      {
+        queryKey: ["analytics", "analyticsSummary", month, year],
+        queryFn: () => fetchAnalyticsSummary(month, year),
+      },
+      {
+        queryKey: ["preferences"],
+        queryFn: fetchUserPreferences,
+      },
+    ],
   });
 
-  const currency = preferences?.data.currency ?? DEFAULT_CURRENCY;
+  const analytics = analyticsQuery.data;
+  const isLoading = analyticsQuery.isLoading;
+  const currency = preferencesQuery.data?.data.currency ?? DEFAULT_CURRENCY;
 
   return (
     <div className="flex flex-wrap gap-4 max-sm:flex-col">
