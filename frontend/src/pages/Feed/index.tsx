@@ -10,7 +10,7 @@ import { format } from "date-fns";
 import { Summary } from "@/components/Home/Summary";
 import { Receipts } from "@/components/Home/Receipts";
 
-export function Home() {
+export function Feed() {
   const { data: session, isLoading } = useQuery({
     queryKey: ["session"],
     queryFn: () => authClient.getSession(),
