@@ -1,5 +1,6 @@
 import { jest, describe, beforeEach, it, expect } from "@jest/globals";
 import { Prisma } from "../../src/generated/prisma/client.js";
+import type { ScanReceipt } from "../../src/providers/interface.js";
 
 const mockCreate = jest.fn<(...args: unknown[]) => Promise<unknown>>();
 const mockFindMany = jest.fn<(...args: unknown[]) => Promise<unknown[]>>();
@@ -22,6 +23,7 @@ const mockReadFile = jest.fn<() => Promise<Buffer>>();
 const mockToBuffer = jest.fn<() => Promise<Buffer>>();
 const mockGenerateContent =
   jest.fn<(args: unknown) => Promise<{ text?: string | null }>>();
+const mockExtract = jest.fn<ScanReceipt>();
 
 jest.unstable_mockModule("../../src/lib/prisma.ts", () => ({
   prisma: {
@@ -108,6 +110,7 @@ describe("receipt service", () => {
     mockReadFile.mockReset();
     mockToBuffer.mockReset();
     mockGenerateContent.mockReset();
+    mockExtract.mockReset();
   });
 
   describe("analyzeReceiptService", () => {
@@ -187,6 +190,44 @@ describe("receipt service", () => {
 
       expect(result).toEqual(validReceipt);
       expect(mockGenerateContent).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe("analyzeReceiptService (injected extractor)", () => {
+    it("uses the injected extractor and returns validated data", async () => {
+      mockReadFile.mockResolvedValue(Buffer.from("image-bytes"));
+      mockToBuffer.mockResolvedValue(Buffer.from("optimized"));
+      mockExtract.mockResolvedValue(validReceipt);
+
+      const result = await analyzeReceiptService(
+        "/tmp/receipt.jpg",
+        "image/jpeg",
+        mockExtract,
+      );
+
+      expect(result).toEqual(validReceipt);
+      expect(mockExtract).toHaveBeenCalledTimes(1);
+      expect(mockGenerateContent).not.toHaveBeenCalled();
+    });
+
+    it("rejects invalid extractor output with a 502", async () => {
+      mockReadFile.mockResolvedValue(Buffer.from("image-bytes"));
+      mockToBuffer.mockResolvedValue(Buffer.from("optimized"));
+      mockExtract.mockResolvedValue({ merchant: "Starbucks" });
+
+      await expect(
+        analyzeReceiptService("/tmp/receipt.jpg", "image/jpeg", mockExtract),
+      ).rejects.toMatchObject({ status: 502 });
+    });
+
+    it("propagates an error thrown by the extractor", async () => {
+      mockReadFile.mockResolvedValue(Buffer.from("image-bytes"));
+      mockToBuffer.mockResolvedValue(Buffer.from("optimized"));
+      mockExtract.mockRejectedValue(new Error("provider down"));
+
+      await expect(
+        analyzeReceiptService("/tmp/receipt.jpg", "image/jpeg", mockExtract),
+      ).rejects.toThrow("provider down");
     });
   });
 
