@@ -2,15 +2,15 @@ import { receiptSchema, updateReceiptSchema } from "../schema/index.js";
 import createError from "http-errors";
 import type { ReceiptType } from "../schema/index.js";
 import { isValidId, toHttpError } from "../utils/index.js";
-import { GoogleGenAI } from "@google/genai";
-import z from "zod";
-import { env } from "../config/env.js";
 import sharp from "sharp";
 import fs from "fs/promises";
 import { appConfig } from "../config/config.js";
 import { prisma } from "../lib/prisma.js";
 import { Category } from "../generated/prisma/enums.js";
 import { Prisma } from "../generated/prisma/client.js";
+import { ScanReceiptPort } from "../providers/index.js";
+import type { ScanReceipt } from "../providers/interface.js";
+import z from "zod";
 
 const receiptSelect = {
   id: true,
@@ -22,6 +22,7 @@ const receiptSelect = {
 } satisfies Prisma.ReceiptSelect;
 
 type ReceiptRow = Prisma.ReceiptGetPayload<{ select: typeof receiptSelect }>;
+const responseSchema = z.toJSONSchema(receiptSchema);
 
 function toReceiptDTO(row: ReceiptRow) {
   return {
@@ -32,26 +33,6 @@ function toReceiptDTO(row: ReceiptRow) {
     category: row.category,
     currency: row.currency,
   };
-}
-
-const AI_TIMEOUT_MS = 30_000;
-const AI_MAX_ATTEMPTS = 3;
-
-const genAI = new GoogleGenAI({ apiKey: env.GEMINI_API_KEY });
-
-async function generateWithRetry(
-  params: Parameters<typeof genAI.models.generateContent>[0],
-) {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      return await genAI.models.generateContent(params);
-    } catch (err) {
-      if (attempt >= AI_MAX_ATTEMPTS) throw err;
-      await new Promise((resolve) =>
-        setTimeout(resolve, 2 ** (attempt - 1) * 500),
-      );
-    }
-  }
 }
 
 const prompt = `
@@ -67,6 +48,7 @@ If a field cannot be determined with confidence, return null. Do NOT guess.`;
 export async function analyzeReceiptService(
   filePath: string | undefined,
   mimeType: string | undefined,
+  extract: ScanReceipt = ScanReceiptPort,
 ) {
   let dataPart;
 
@@ -89,38 +71,21 @@ export async function analyzeReceiptService(
     throw createError(415, "Unsupported file type");
   }
 
-  const result = await generateWithRetry({
-    model: "gemini-3.5-flash",
-    config: {
-      responseJsonSchema: z.toJSONSchema(receiptSchema),
-      responseMimeType: "application/json",
-      abortSignal: AbortSignal.timeout(AI_TIMEOUT_MS),
-    },
-    contents: [
-      {
-        parts: [
-          { text: prompt },
-          {
-            inlineData: { data: dataPart.data, mimeType: dataPart.mimeType },
-          },
-        ],
-      },
-    ],
-  });
-
-  const rawText = result.text;
-  if (!rawText) {
-    throw createError(502, "Empty response from AI");
-  }
-
-  let parsed: unknown;
+  let result;
   try {
-    parsed = JSON.parse(rawText);
-  } catch {
-    throw createError(502, "AI returned malformed data");
+    result = await extract({
+      imageBuffer: { ...dataPart },
+      prompt,
+      jsonSchema: responseSchema,
+    });
+  } catch (e) {
+    if (e instanceof Error) {
+      throw createError(502, e.message);
+    }
+    throw createError(500, "Something went wrong");
   }
 
-  const validated = receiptSchema.safeParse(parsed);
+  const validated = receiptSchema.safeParse(result);
   if (!validated.success) {
     throw createError(502, "AI returned invalid receipt data");
   }

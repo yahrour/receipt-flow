@@ -14,6 +14,7 @@ const envSchema = z.object({
   GOOGLE_CLIENT_ID: z.string(),
   GOOGLE_CLIENT_SECRET: z.string(),
   RESEND_API_KEY: z.string(),
+  PROVIDER: z.enum(["GEMINI"]).default("GEMINI"),
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -36,6 +37,7 @@ const testEnv: Env = {
   GOOGLE_CLIENT_ID: "test",
   GOOGLE_CLIENT_SECRET: "test",
   RESEND_API_KEY: "test",
+  PROVIDER: "GEMINI",
 };
 
 function loadEnv(): Env {
