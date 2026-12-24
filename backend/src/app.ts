@@ -5,6 +5,7 @@ import createError from "http-errors";
 import { toNodeHandler } from "better-auth/node";
 import type { Request, Response, NextFunction } from "express";
 import { z } from "zod";
+import helmet from "helmet";
 import { env } from "./config/env.js";
 import { auth } from "./lib/index.js";
 import { healthRouter } from "./routes/health.route.js";
@@ -16,6 +17,7 @@ import { fail } from "./utils/index.js";
 
 export const app = express();
 
+app.use(helmet());
 app.use(
   cors({
     origin: env.FRONTEND_URL,
