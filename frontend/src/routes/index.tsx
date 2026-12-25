@@ -1,7 +1,8 @@
 import { createBrowserRouter } from "react-router";
 import { RootLayout } from "@/layouts/RootLayout";
-import { Feed } from "@/pages/Feed/index";
 import { AuthLayout } from "@/layouts/AuthLayout";
+import { RootError } from "@/components/RootError";
+import { Feed } from "@/pages/Feed/index";
 import { History } from "@/pages/History/index";
 import { AddReceipt } from "@/pages/AddReceipt";
 import { Stats } from "@/pages/Stats";
@@ -15,35 +16,28 @@ import Settings from "@/pages/Account/Settings";
 
 export const router = createBrowserRouter([
   {
-    element: <RootLayout />,
-    children: [
-      { path: "/", Component: Feed },
-      { path: "/history", Component: History },
-      { path: "/stats", Component: Stats },
-      { path: "/account", Component: Account },
-      { path: "/account/security", Component: Security },
-      { path: "/account/settings", Component: Settings },
-      { path: "/add-receipt", Component: AddReceipt },
-    ],
-  },
-  {
-    element: <AuthLayout />,
+    errorElement: <RootError />,
     children: [
       {
-        path: "/signUp",
-        Component: SignUp,
+        element: <RootLayout />,
+        children: [
+          { path: "/", Component: Feed },
+          { path: "/history", Component: History },
+          { path: "/stats", Component: Stats },
+          { path: "/account", Component: Account },
+          { path: "/account/security", Component: Security },
+          { path: "/account/settings", Component: Settings },
+          { path: "/add-receipt", Component: AddReceipt },
+        ],
       },
       {
-        path: "/signIn",
-        Component: SignIn,
-      },
-      {
-        path: "/forgot-password",
-        Component: ForgotPassword,
-      },
-      {
-        path: "/reset-password",
-        Component: ResetPassword,
+        element: <AuthLayout />,
+        children: [
+          { path: "/signUp", Component: SignUp },
+          { path: "/signIn", Component: SignIn },
+          { path: "/forgot-password", Component: ForgotPassword },
+          { path: "/reset-password", Component: ResetPassword },
+        ],
       },
     ],
   },
