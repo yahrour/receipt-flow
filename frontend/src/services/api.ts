@@ -10,6 +10,9 @@ import type {
   ReceiptsPage,
 } from "@/types";
 
+const DEFAULT_TIMEOUT_MS = 10_000;
+const ANALYZE_TIMEOUT_MS = 120_000;
+
 export class ApiError extends Error {
   status: number;
 
@@ -31,6 +34,7 @@ async function request<T>(
 
   const res = await fetch(`${env.API_BASE_URL}${path}`, {
     credentials: "include",
+    signal: AbortSignal.timeout(DEFAULT_TIMEOUT_MS),
     ...options,
     headers,
   });
@@ -105,6 +109,7 @@ export const analyzeReceipt = (file: File) => {
   return request<ReceiptPayload>("/api/receipts/analyze", {
     method: "POST",
     body: formData,
+    signal: AbortSignal.timeout(ANALYZE_TIMEOUT_MS),
   });
 };
 
