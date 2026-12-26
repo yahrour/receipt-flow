@@ -1,11 +1,10 @@
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "react-toastify";
 import { deleteReceipt } from "@/services/api";
-import { queryClient } from "@/main";
+import { queryClient } from "@/lib/queryClient";
 
 /**
- * Deletes a receipt with a loading toast that always resolves to success or
- * error — a failed delete never leaves a stuck "Deleting…" toast.
+ * Deletes a receipt with a loading toast that always resolves to success or error
  */
 export function useDeleteReceipt() {
   const mutation = useMutation({ mutationFn: deleteReceipt });

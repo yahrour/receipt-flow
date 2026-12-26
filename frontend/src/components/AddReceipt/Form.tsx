@@ -10,7 +10,7 @@ import { useNavigate } from "react-router";
 import type { Message, ReceiptCategory } from "@/types";
 import { DEFAULT_CURRENCY } from "@/constants";
 import type { ReceiptFormValues, ReceiptSchema } from "./types";
-import { queryClient } from "@/main";
+import { queryClient } from "@/lib/queryClient";
 import { format } from "date-fns";
 import { fetchUserPreferences, saveReceipt } from "@/services/api";
 import { ReceiptFields } from "@/components/Receipt/ReceiptFields";

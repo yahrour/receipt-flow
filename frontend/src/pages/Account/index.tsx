@@ -12,7 +12,7 @@ import { authClient } from "@/lib/auth";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router";
 import { ACCOUNT_TABS } from "@/constants";
-import { queryClient } from "@/main";
+import { queryClient } from "@/lib/queryClient";
 import { cn } from "@/lib/utils";
 import type { UserSession } from "@/types";
 
