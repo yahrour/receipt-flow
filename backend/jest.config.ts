@@ -1,8 +1,7 @@
 import type { Config } from "jest";
 
 const config: Config = {
-  preset: "ts-jest/presets/default-esm",
-  testEnvironment: "node",
+  setupFiles: ["<rootDir>/test/setup.ts"],
   extensionsToTreatAsEsm: [".ts"],
   moduleNameMapper: {
     // strips ".js" from relative imports so ts-jest can resolve the .ts source
