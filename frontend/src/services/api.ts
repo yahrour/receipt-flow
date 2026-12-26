@@ -10,6 +10,16 @@ import type {
   ReceiptsPage,
 } from "@/types";
 
+export class ApiError extends Error {
+  status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
 async function request<T>(
   path: string,
   options: RequestInit = {},
@@ -28,7 +38,7 @@ async function request<T>(
   const json = (await res.json().catch(() => null)) as ApiResponse<T> | null;
 
   if (!res.ok || json?.success === false) {
-    throw new Error(json?.message || "Request failed");
+    throw new ApiError(json?.message || "Request failed", res.status);
   }
 
   return json as ApiResponse<T>;

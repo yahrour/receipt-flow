@@ -9,7 +9,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 import type { Message, ReceiptCategory, ReceiptPayload } from "@/types";
 import { DEFAULT_CURRENCY } from "@/constants";
-import { queryClient } from "@/main";
+import { queryClient } from "@/lib/queryClient";
 import { format } from "date-fns";
 import type {
   ReceiptFormValues,

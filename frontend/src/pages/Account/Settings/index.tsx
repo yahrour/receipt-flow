@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CURRENCIES } from "@/constants";
-import { queryClient } from "@/main";
+import { queryClient } from "@/lib/queryClient";
 import { fetchUserPreferences, updatePreferences } from "@/services/api";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
