@@ -17,6 +17,7 @@ jest.unstable_mockModule("better-auth/node", () => ({
   fromNodeHeaders: mockFromNodeHeaders,
 }));
 
+const { env } = await import("../../src/config/env.js");
 const { updateEmailService } = await import("../../src/services/user.service");
 
 const headers = { "content-type": "application/json" };
@@ -50,7 +51,7 @@ describe("user service", () => {
         expect.objectContaining({
           body: {
             newEmail: "new@example.com",
-            callbackURL: "http://localhost:5173/account/security",
+            callbackURL: `${env.FRONTEND_URL}/account/security`,
           },
         }),
       );
