@@ -11,7 +11,7 @@ export default defineConfig(
       "dist/",
       "coverage/",
       "src/generated/",
-      "prisma7.config.ts",
+      "prisma.config.ts",
     ],
   },
   eslint.configs.recommended,
