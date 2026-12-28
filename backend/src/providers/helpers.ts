@@ -10,7 +10,7 @@ export function withRetry(
         return await extract(data);
       } catch (err) {
         if (attempt >= options.attempts) throw err;
-        new Promise((resolve) =>
+        await new Promise((resolve) =>
           setTimeout(resolve, 2 ** (attempt - 1) * options.baseDelayMs),
         );
       }
