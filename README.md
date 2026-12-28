@@ -2,25 +2,43 @@
 
 [![CI](https://github.com/yahrour/receipt-flow/actions/workflows/ci.yml/badge.svg)](https://github.com/yahrour/receipt-flow/actions/workflows/ci.yml)
 
-ReceiptFlow is an AI powered financial organizer that turns messy paper receipts into structured, searchable data. Upload a photo and Google Gemini 3.5 Flash extracts the merchant, amount, date and category.
+ReceiptFlow is an AI-powered financial organizer that turns paper receipts into structured, searchable data. Upload a photo and Google Gemini 3.5 Flash extracts the merchant, amount, date and category.
 
 ## Description
 
-Receipts pile up, and typing them into a spreadsheet never happens. ReceiptFlow removes that step. You snap a photo, the receipt is read for you, and everything lands in a searchable archive with spending analytics. Items you want to fix stay editable, and the numbers you care about are summarised by month and by category.
+Receipts pile up and typing them into a spreadsheet never happens. ReceiptFlow removes that step. You snap a photo, the receipt is read for you, and everything lands in a searchable archive with spending analytics. Any item that was read wrong stays editable, and the numbers you care about are grouped by month and by category.
 
 ## Demo
 
-https://github.com/user-attachments/assets/e7db7619-692a-4c62-a9d7-a2f4f3cf0aa2
+https://github.com/user-attachments/assets/355eb646-f5b6-4400-9f71-7e5d39e728ee
+
+The recording above shows the app in use. To try it with data already in it, seed the demo account in step 4 of the quick start.
+
+## Architecture
+
+![ReceiptFlow architecture](demo/architecture.svg)
+
+ReceiptFlow is a React SPA served by nginx, talking to a layered Express API. PostgreSQL holds the data through Prisma, and receipt extraction sits behind a swappable AI provider, so the vendor can change without the routes or services moving.
+
+## Engineering highlights
+
+- **Swappable AI provider (ports and adapters).** Extraction sits behind a port, so swapping vendor is one adapter and one registry entry. Retry wraps the port once, so every adapter gets it without reimplementing it.
+- **Structured output, validated twice.** The model is constrained to a JSON schema generated from the same Zod schema that checks the response, so nothing unvalidated reaches the database.
+- **Security by design.** Helmet response headers, per-user rate limiting on the AI endpoint (checked before the file is written to disk), Zod validation on inputs, and HTTP-only cookie sessions from better-auth.
+- **Reads that scale.** Keyset (cursor) pagination on an indexed `(user_id, id DESC)`, so there is no `OFFSET` scan and inserting rows does not shift the page.
+- **Hermetic tests and CI.** Jest runs against a fixed env fixture instead of your `.env` and enforces coverage thresholds. GitHub Actions type-checks, lints and tests the backend and builds the frontend, on pushes to `main` and on pull requests.
+- **Real infrastructure.** Docker Compose brings up the whole stack behind a one-shot migration gate, on multi-stage, non-root images, with Husky running the linters at commit time.
 
 ## Features
 
-- Upload a receipt photo and get merchant, date, amount and category back automatically.
-- A searchable archive with cursor based pagination, so the list stays fast as it grows.
-- Monthly totals, average spend, a month by month trend and a category breakdown.
+- Upload a receipt photo and get merchant, date, amount and category back automatically. No photo handy? Enter the details by hand.
+- A searchable archive with cursor-based pagination and search by merchant, so the list stays fast as it grows.
+- Monthly totals, average spend, a month-by-month trend and a category breakdown.
 - Edit any extracted field, or delete a receipt, from the history view.
 - Each user picks a currency, and it is applied to new receipts.
-- Sign up, sign in, Google sign in and email change, all through better-auth.
-- The UI adapts from a simple list on mobile to a data heavy table on desktop.
+- Accounts run on better-auth: email and password sign-up with verification, Google sign-in, password reset, password change and email change, plus a security page where you can review and revoke active sessions.
+- A demo account with a year of generated receipts, created by the seed command in step 4 of the quick start.
+- The UI adapts from a simple list on mobile to a data-heavy table on desktop.
 - One command brings up the whole stack.
 
 ## Tech stack
@@ -59,7 +77,8 @@ https://github.com/user-attachments/assets/e7db7619-692a-4c62-a9d7-a2f4f3cf0aa2
 
 - Docker and Docker Compose.
 - A Gemini API key from [Google AI Studio](https://aistudio.google.com/apikey).
-- A Google OAuth client for Google sign in, and a [Resend](https://resend.com) key for verification and reset emails.
+- A Google OAuth client for Google sign-in, with `http://localhost:3000/api/auth/callback/google` as an authorized redirect URI.
+- A [Resend](https://resend.com) API key for verification and password-reset emails.
 
 ### 1. Clone
 
@@ -73,7 +92,7 @@ cd receipt-flow
 Copy the env examples and fill them in:
 
 ```bash
-cp backend/.env.example  backend/.env
+cp backend/.env.example backend/.env
 cp frontend/.env.example frontend/.env
 ```
 
@@ -97,12 +116,22 @@ VITE_APP_URL="http://localhost:8080"
 ### 3. Run
 
 ```bash
-docker-compose up --build
+docker compose up --build
 ```
 
 The app runs at `http://localhost:8080`, and the API at `http://localhost:3000`.
 
-A one shot `migrate` container runs first. It applies the Prisma migrations, then the backend starts.
+A one-shot `migrate` container runs first. It applies the Prisma migrations, then the backend starts.
+
+### 4. Seed demo data (optional)
+
+The stack comes up empty. To fill it with a year of realistic receipts, run the seed in the `migrate` container:
+
+```bash
+docker compose run --rm migrate npx prisma db seed
+```
+
+This creates `demo@receiptflow.app` (password `Password123!`) with receipts spread over the last twelve months, so the feed, history and charts have something to show.
 
 ## Usage
 
@@ -113,10 +142,12 @@ A one shot `migrate` container runs first. It applies the Prisma migrations, the
 3. The image is optimized and sent to Gemini, which returns the merchant, date, amount and category.
 4. Review the fields, edit anything that looks off, then save it to your history.
 
+If you do not have an image, choose "Enter details manually" on the same page and type the numbers yourself.
+
 ### Browse and manage
 
 - The history page lists receipts for the selected month, with search by merchant and a category filter.
-- Press the Load more button to page through. The list uses cursor based pagination, so it does not page through the whole table.
+- Press the Load more button to page through. The list uses cursor-based pagination, so it does not page through the whole table.
 - Edit or delete any receipt from the list.
 
 ### API reference
@@ -146,7 +177,7 @@ Authentication is handled by better-auth under `/api/auth/*`.
 
 `sharp` resizes the upload to 1200 px wide, rotates it, converts it to grayscale JPEG at 85 quality, then sends it to Gemini as inline image data. The model is `gemini-3.5-flash`, and it is asked for JSON that matches a Zod schema, so the response is validated before it reaches the database. The optimization step keeps image size down, which lowers token cost and latency.
 
-The provider sits behind a small port in `src/providers`, chosen by the `PROVIDER` variable, so a different extraction backend can be added without touching the service. Retry with backoff wraps the port, so it applies to any adapter.
+The provider sits behind a small port in `src/providers`, chosen by the `PROVIDER` variable, so a different extraction backend can be added without touching the service. Retry wraps the port, so it applies to any adapter.
 
 ### Data
 
@@ -160,11 +191,11 @@ Receipts are ordered by `id DESC` and fetched in pages of 10. The cursor is the 
 
 ```
 .
-├── frontend/                 # React app
+├── frontend/                 # React app, served by the nginx image
 ├── backend/                  # Express API
 │   ├── prisma/               # schema, migrations and seed
 │   └── src/                  # routes, controllers, services, providers, lib, schema
-├── demo/demo.mp4
+├── demo/explainer.mp4
 └── docker-compose.yml
 ```
 
@@ -180,7 +211,7 @@ The service layer is covered by Jest, with coverage thresholds enforced in the J
 
 ## Contributing
 
-1. Branch off `main` and keep commits in Conventional Commits style, which Husky enforces with lint-staged on commit.
+1. Branch off `main` and keep commits in Conventional Commits style. Husky runs the linters on staged files at commit time.
 2. Run the checks before opening a pull request:
 
 ```bash
@@ -188,4 +219,4 @@ cd backend && npm run type-check && npm run lint && npm run test
 cd ../frontend && npm run lint && npm run build
 ```
 
-3. Open a pull request. CI runs backend type check, lint and unit tests, and the frontend production build.
+3. Open a pull request. CI runs the backend type check, lint and unit tests, and the frontend production build.
