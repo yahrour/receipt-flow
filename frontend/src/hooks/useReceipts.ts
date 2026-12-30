@@ -1,11 +1,6 @@
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { fetchReceipts } from "@/services/api";
 
-/**
- * Infinite, keyset-paginated receipts for the given filters. Keeps the previous
- * page(s) on screen while a new filter/search is loading, so typing never
- * flashes the whole list away.
- */
 export function useReceipts(
   search: string | null,
   category: string | null,
