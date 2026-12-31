@@ -10,7 +10,7 @@ Receipts pile up and typing them into a spreadsheet never happens. ReceiptFlow r
 
 ## Demo
 
-https://github.com/user-attachments/assets/355eb646-f5b6-4400-9f71-7e5d39e728ee
+https://github.com/user-attachments/assets/90d2cf85-c122-4dc9-a0ad-161e3966db23
 
 The recording above shows the app in use. To try it with data already in it, seed the demo account in step 4 of the quick start.
 
